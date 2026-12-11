@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["server/test/*.test.mjs"],
+  "project": ["src/**/*.{ts,tsx}", "server/src/**/*.ts", "e2e/**/*.ts"],
+  "ignoreDependencies": ["tailwindcss"],
+  "ignoreIssues": {
+    "src/components/ui/**": ["exports", "types"]
+  }
+}

@@ -1,0 +1,6 @@
+package-lock.json
+extension/
+coverage/
+test-results/
+playwright-report/
+*.mcpb

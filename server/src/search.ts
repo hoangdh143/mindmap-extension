@@ -5,7 +5,7 @@
 import type { MapStore } from './store.js'
 import type { MapNode } from './tree.js'
 
-export interface SearchHit {
+interface SearchHit {
   file: string
   mapId: string
   mapTitle: string

@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto'
 
-export interface MapAttachment {
+interface MapAttachment {
   id: string
   name: string
   mimeType: string

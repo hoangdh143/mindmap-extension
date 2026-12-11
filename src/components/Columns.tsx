@@ -1703,7 +1703,8 @@ function VirtualColumnBody({
     overscan: 5,
     paddingStart: TOP_GAP,
     paddingEnd: endPadding,
-    scrollPaddingStart: TOP_GAP,
+    // Leave room above the selected card so the cards before it stay in sight.
+    scrollPaddingStart: Math.max(TOP_GAP, Math.round(viewportHeight * CONTEXT_ABOVE)),
   })
 
   // A column that has never aligned yet is brand new on screen: it mounts at
@@ -1923,8 +1924,10 @@ function VirtualColumnBody({
   )
 }
 
-/** Space above the selected card when its column scrolls to it. */
+/** Space above the first card of a column. */
 const TOP_GAP = 20
+/** Share of the column kept above the selected card, for the cards before it. */
+const CONTEXT_ABOVE = 0.2
 // Use same default width for focused and unfocused so navigating doesn't cause width jumps.
 const DEFAULT_WIDTHS = { focused: 280, unfocused: 280, preview: 260 }
 /** Width of a collapsed ancestor column (a labeled rail). */

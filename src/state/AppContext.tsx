@@ -345,10 +345,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (!status.cancelled) {
           hydratedRef.current = true
           // `?review=1` (from the maps or review page): start reviewing right away.
-          const params = new URLSearchParams(window.location.search)
-          if (params.get('review') === '1') {
-            params.delete('review')
-            window.history.replaceState(null, '', `?${params.toString()}`)
+          if (new URLSearchParams(window.location.search).get('review') === '1') {
+            // Through the router, so its copy of the URL drops the flag too.
+            setSearchParams(
+              (prev) => {
+                const next = new URLSearchParams(prev)
+                next.delete('review')
+                return next
+              },
+              { replace: true }
+            )
             beginReview()
           }
           // Write out anything the folder doesn't have yet (a newer browser
@@ -512,6 +518,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!id) return
     if (searchParams.get('card') === (selectedCardId ?? null)) return
     const next = new URLSearchParams(searchParams)
+    next.delete('review') // a one-time request, handled on load
     next.set('id', id)
     if (selectedCardId) next.set('card', selectedCardId)
     else next.delete('card')

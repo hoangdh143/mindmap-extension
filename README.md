@@ -62,20 +62,20 @@ settings.
 
 ## Tools
 
-| Tool | What it does |
-| --- | --- |
-| `open_mindmap_app` | Opens the app at the list of maps, or at one map and card |
-| `list_mindmaps` | Lists the maps in the folder |
-| `read_mindmap` | Shows a map or branch as an outline with card ids |
-| `get_node` | Shows one card in full (note, tags, Feynman explanation, attachments, review state) |
-| `search_mindmaps` | Searches titles, notes and tags (`#tag` matches tags only) |
-| `create_mindmap` | Creates a map from nested cards or a Markdown outline |
-| `add_nodes` | Adds cards under a parent |
-| `update_node` | Changes title, note (replace or append), tags or Feynman explanation |
-| `delete_node` | Deletes a card and everything below it |
-| `move_node` | Moves a card to another parent or position |
-| `list_due_reviews` | Lists cards due for spaced-repetition review |
-| `record_review` | Records a 0–5 recall grade on the app's SM-2 schedule |
+| Tool               | What it does                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `open_mindmap_app` | Opens the app at the list of maps, or at one map and card                           |
+| `list_mindmaps`    | Lists the maps in the folder                                                        |
+| `read_mindmap`     | Shows a map or branch as an outline with card ids                                   |
+| `get_node`         | Shows one card in full (note, tags, Feynman explanation, attachments, review state) |
+| `search_mindmaps`  | Searches titles, notes and tags (`#tag` matches tags only)                          |
+| `create_mindmap`   | Creates a map from nested cards or a Markdown outline                               |
+| `add_nodes`        | Adds cards under a parent                                                           |
+| `update_node`      | Changes title, note (replace or append), tags or Feynman explanation                |
+| `delete_node`      | Deletes a card and everything below it                                              |
+| `move_node`        | Moves a card to another parent or position                                          |
+| `list_due_reviews` | Lists cards due for spaced-repetition review                                        |
+| `record_review`    | Records a 0–5 recall grade on the app's SM-2 schedule                               |
 
 Two prompts come with it: **quiz_me** (review the due cards) and **map_topic**
 (build a new map about a topic).
@@ -103,13 +103,49 @@ save goes through a temp file and a rename.
 ## Development
 
 ```bash
-npm run check       # typecheck + lint + format check + server tests (run by pack)
-npm run build       # app + server into extension/
-npm test            # builds the server and runs its end-to-end tests
-npm run validate    # checks extension/manifest.json
 npm run dev         # Vite dev server; proxies /api/local to a running
                     # extension server on MINDMAP_PORT (default 47123)
+npm test            # unit and integration tests (Vitest)
+npm run coverage    # the same, with coverage; fails below the thresholds
+npm run e2e         # builds, then runs the browser tests (Playwright)
+npm run check       # every quality gate below except the browser tests
+npm run build       # app + server into extension/
+npm run pack        # check + build + browser tests, then mindmap.mcpb
 ```
+
+### Quality gates
+
+`npm run check` runs, in order, and stops at the first failure:
+
+| Step           | Tool        | Fails when                                                                            |
+| -------------- | ----------- | ------------------------------------------------------------------------------------- |
+| `typecheck`    | TypeScript  | any type error, in app, server, tests or configs                                      |
+| `lint`         | ESLint      | any error **or warning**                                                              |
+| `format:check` | Prettier    | a file isn't formatted (`npm run format` fixes it)                                    |
+| `knip`         | knip        | an unused file, export or dependency, or an import of a package not in `package.json` |
+| `audit`        | npm audit   | a high or critical vulnerability in a runtime dependency                              |
+| `coverage`     | Vitest + V8 | a test fails, or coverage drops below the thresholds in `vitest.config.ts`            |
+| `test:bundle`  | node:test   | the built server bundle misbehaves end to end                                         |
+
+The browser tests (`npm run e2e`) start the built extension on a temporary
+maps folder and drive the app in Chromium (desktop and phone sizes). Every
+browser test also fails if the app logs an error or contacts any host other
+than the local server.
+
+**Where things are enforced:**
+
+- **On commit** (git hook, installed by `npm install`): staged files are
+  formatted, linted with zero warnings, their related unit tests run, and the
+  whole project is type-checked.
+- **On `npm run pack`:** the full check, the build and the browser tests.
+- **In CI** (`.github/workflows/ci.yml`): the full check with a coverage
+  summary, the browser tests, then packaging; coverage and failure reports are
+  kept as build artifacts.
+
+**Coverage** is measured on the logic: `src/lib`, `src/models` and the server
+(`server/src`, except its process entry point). Screens are covered by the
+browser tests instead. Tests sit next to the code they test (`*.test.ts`);
+browser tests are in `e2e/`.
 
 ### Type safety and linting
 

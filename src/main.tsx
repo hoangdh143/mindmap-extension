@@ -22,7 +22,7 @@ import '@fontsource/nunito/700.css'
 
 import { AppProvider } from '@/state/AppContext'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import App from './App'
+import { App } from './App'
 import { MapsPage } from '@/pages/MapsPage'
 import { ReviewPage } from '@/pages/ReviewPage'
 import { queryClient } from '@/lib/queryClient'

@@ -10,7 +10,7 @@ const MAX_TAG_LENGTH = 40
 
 /** Lowercase, trim, collapse whitespace, strip a leading '#'. '' when invalid. */
 export function normalizeTag(raw: string): string {
-  const t = raw.replace(/^#/, '').trim().replace(/\s+/g, ' ').toLowerCase()
+  const t = raw.trim().replace(/^#/, '').trim().replace(/\s+/g, ' ').toLowerCase()
   if (!t || t.length > MAX_TAG_LENGTH) return ''
   return t
 }

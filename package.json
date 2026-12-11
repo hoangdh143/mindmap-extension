@@ -8,15 +8,22 @@
     "dev": "vite",
     "typecheck": "tsc -b && tsc -p server",
     "lint": "eslint . --max-warnings 0",
-    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"server/src/**/*.ts\" \"*.{js,ts}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"server/src/**/*.ts\" \"*.{js,ts}\"",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"server/**/*.{ts,mjs}\" \"e2e/**/*.ts\" \"*.{js,ts,json}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"server/**/*.{ts,mjs}\" \"e2e/**/*.ts\" \"*.{js,ts,json}\"",
+    "knip": "knip",
+    "audit": "npm audit --omit=dev --audit-level=high",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
+    "test:bundle": "npm run build:server && node --test server/test/*.test.mjs",
+    "e2e": "npm run build && playwright test",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run knip && npm run audit && npm run coverage && npm run test:bundle",
     "build:app": "tsc -b && vite build",
     "build:server": "tsc -p server && esbuild server/src/index.ts --bundle --platform=node --target=node18 --format=esm --outfile=extension/server/index.js --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
     "build": "npm run build:app && npm run build:server",
-    "test": "npm run build:server && node --test server/test/*.test.mjs",
     "validate": "mcpb validate extension/manifest.json",
-    "pack": "npm run check && npm run build && mcpb pack extension mindmap.mcpb"
+    "pack": "npm run check && npm run build && playwright test && mcpb pack extension mindmap.mcpb",
+    "prepare": "simple-git-hooks"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -36,6 +43,8 @@
     "@milkdown/plugin-math": "^7.5.9",
     "@milkdown/preset-commonmark": "^7.21.1",
     "@milkdown/react": "^7.21.1",
+    "@milkdown/utils": "^7.25.0",
+    "@playwright/test": "^1.60.0",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-label": "^2.1.8",
     "@radix-ui/react-scroll-area": "^1.2.10",
@@ -46,12 +55,15 @@
     "@tailwindcss/vite": "^4.3.0",
     "@tanstack/react-query": "^5.101.4",
     "@tanstack/react-virtual": "^3.13.24",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/d3-hierarchy": "^3.1.7",
     "@types/d3-quadtree": "^3.0.6",
     "@types/node": "^24.12.4",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "d3-hierarchy": "^3.1.2",
@@ -62,17 +74,22 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
+    "jsdom": "^29.1.1",
     "katex": "^0.16.46",
+    "knip": "^6.55.0",
+    "lint-staged": "^17.7.0",
     "lucide-react": "^1.16.0",
     "prettier": "^3.8.3",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.44.3",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.15.1",
-    "react-textarea-autosize": "^8.5.9",
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
+    "simple-git-hooks": "^2.14.0",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4.3.0",
@@ -80,6 +97,20 @@
     "typescript-eslint": "^8.59.2",
     "uuid": "^14.0.0",
     "vite": "^8.0.12",
+    "vitest": "^5.1.2",
     "zustand": "^5.0.14"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npx lint-staged && npm run typecheck"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "prettier --write",
+      "eslint --max-warnings 0",
+      "vitest related --run --passWithNoTests"
+    ],
+    "*.{js,mjs,json,css,md}": [
+      "prettier --write"
+    ]
   }
 }

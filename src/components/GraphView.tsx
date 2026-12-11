@@ -1161,5 +1161,3 @@ export function GraphView({ onNavigated }: Props) {
     </div>
   )
 }
-
-export default GraphView

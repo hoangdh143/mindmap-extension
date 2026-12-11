@@ -7,3 +7,8 @@ extension/app/
 extension/server/
 *.mcpb
 .claude/
+# Test output
+coverage/
+test-results/
+playwright-report/
+.vitest/

@@ -12,7 +12,14 @@ import { defineConfig, globalIgnores } from 'eslint/config'
  * TypeScript project service. Lint warnings fail `npm run lint`.
  */
 export default defineConfig([
-  globalIgnores(['extension', 'node_modules', '*.mcpb']),
+  globalIgnores([
+    'extension',
+    'node_modules',
+    '*.mcpb',
+    'coverage',
+    'test-results',
+    'playwright-report',
+  ]),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -54,8 +61,13 @@ export default defineConfig([
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['server/src/**/*.ts', 'vite.config.ts'],
+    files: ['server/src/**/*.ts', '*.config.ts', 'e2e/**/*.ts'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // Playwright fixtures that use no other fixture must take `{}`.
+    files: ['e2e/**/*.ts'],
+    rules: { 'no-empty-pattern': 'off' },
   },
   {
     files: ['**/*.{js,mjs}'],

@@ -86,7 +86,8 @@ export function notePreview(markdown: string, options: { keepCardRefs?: boolean 
       .replace(/(\*\*|__|~~|`)/g, '')
       // A lone * or _ only when it sits on the edge of a run of text, so
       // `snake_case` and a LaTeX subscript survive while `*bold*` loses its marks.
-      .replace(/(?<![A-Za-z0-9])[*_](?=\S)|(?<=\S)[*_](?![A-Za-z0-9])/g, '')
+      // An escaped `\*` is left for the unescape step below.
+      .replace(/(?<![A-Za-z0-9\\])[*_](?=\S)|(?<=[^\s\\])[*_](?![A-Za-z0-9])/g, '')
       // Table pipes read as noise once the columns are gone.
       .replace(/\|/g, ' ')
       // Markdown escapes (`\*`) lose their backslash now that syntax is gone.

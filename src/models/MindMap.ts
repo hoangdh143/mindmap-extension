@@ -74,7 +74,7 @@ export function selectedNode(mm: MindMap): Node | null {
   return node.children[mm.selectedChild] ?? null
 }
 
-export function updateNodeAtPath(root: Node, path: number[], updater: (n: Node) => Node): Node {
+function updateNodeAtPath(root: Node, path: number[], updater: (n: Node) => Node): Node {
   if (path.length === 0) return updater(root)
   const idx = path[0]
   return {

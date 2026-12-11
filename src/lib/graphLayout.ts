@@ -20,7 +20,7 @@ import { isDueForReview } from '@/models/Node'
 import { extractCardTerms } from '@/lib/cardLinks'
 
 export type GraphLayoutKind = 'radial' | 'tree'
-export type NodeState = 'due' | 'reviewed' | 'new'
+type NodeState = 'due' | 'reviewed' | 'new'
 
 export interface GraphNode {
   id: string
@@ -79,7 +79,7 @@ export interface GraphData {
  * is recomputed whenever zooming crosses a depth threshold.
  */
 /** One combined path per top-level branch, so each branch draws in its color. */
-export interface BranchPath {
+interface BranchPath {
   branch: number
   d: string
 }
@@ -108,7 +108,7 @@ export const NODE_R = 4
 export const ROOT_R = 8
 /** Above this node count we skip the cross-link scan entirely (keeps the heavy
  *  regex pass off the main thread for genuinely huge maps). */
-export const CROSS_LINK_NODE_LIMIT = 6000
+const CROSS_LINK_NODE_LIMIT = 6000
 /** Below this many resolved cross-links we render them individually (animated +
  *  arrowheads); above it they collapse into one static path. */
 export const CROSS_LINK_RENDER_LIMIT = 500

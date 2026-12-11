@@ -503,5 +503,3 @@ const TEMPLATE_ICONS: Record<TemplateId, LucideIcon> = {
   reading: BookMarked,
   meeting: Users,
 }
-
-export default MapsPage
