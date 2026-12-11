@@ -59,7 +59,7 @@ function stripCardRefs(markdown: string): string {
  * interactive and there is no room to render it properly, so the syntax is
  * dropped and only the words survive.
  */
-export function notePreview(markdown: string): string {
+export function notePreview(markdown: string, options: { keepCardRefs?: boolean } = {}): string {
   const withoutBlocks = markdown
     // Fenced code blocks: the body is unreadable at preview size.
     .replace(/```[\s\S]*?(?:```|$)/g, ' ')
@@ -71,7 +71,7 @@ export function notePreview(markdown: string): string {
   return (
     // The card clamps to three lines, so only the head of a long note can ever
     // show. Cutting here keeps the rest of the pass off multi-KB notes.
-    stripCardRefs(withoutBlocks.slice(0, 400))
+    (options.keepCardRefs ? (s: string) => s : stripCardRefs)(withoutBlocks.slice(0, 400))
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
       // Display then inline math: keep the expression's source, drop the delimiters.
       .replace(/\$\$([\s\S]+?)\$\$/g, '$1')

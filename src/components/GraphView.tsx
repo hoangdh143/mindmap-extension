@@ -1,7 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, memo } from 'react'
 import { quadtree } from 'd3-quadtree'
-import { Maximize2, Plus, Minus, ArrowUp } from 'lucide-react'
+import {
+  Maximize2,
+  Plus,
+  Minus,
+  ArrowUp,
+  Info,
+  X,
+  Pencil,
+  CornerDownRight,
+  Columns3,
+} from 'lucide-react'
 import { useApp } from '@/state/useApp'
+import { useUiStore } from '@/state/uiStore'
+import { branchColor } from '@/lib/branchColors'
 import {
   buildGraph,
   buildScene,
@@ -34,6 +46,9 @@ const WHEEL_SENS = 0.003 // zoom speed per wheel delta
 const BTN_STEP = 1.6 // zoom factor per +/- button press
 const LEVEL_STEP = 1.9 // zoom-in factor that reveals one more depth level
 const DBL_CLICK_MS = 350 // window to treat a second click on a node as a double
+const RING_DUE = '#f43f5e'
+const RING_REVIEWED = '#34d399'
+const LEGEND_KEY = 'mindmap_graph_legend'
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v))
@@ -65,8 +80,15 @@ const Scene = memo(function Scene({
   const animateCross = scene.crossLinks.length <= CROSS_LINK_RENDER_LIMIT
   return (
     <g className="gv-scene">
-      {/* parent → child edges */}
-      <path className="gv-treelink" d={scene.treeLinkPath} />
+      {/* parent → child edges, tinted by top-level branch */}
+      {scene.linkPathsByBranch.map(({ branch, d }) => (
+        <path
+          key={branch}
+          className="gv-treelink"
+          d={d}
+          style={branch >= 0 ? { stroke: branchColor(branch), strokeOpacity: 0.55 } : undefined}
+        />
+      ))}
 
       {/* rings around frontier dots whose subtrees are collapsed at this zoom */}
       {scene.summaryRingPath && <path className="gv-summary" d={scene.summaryRingPath} />}
@@ -81,14 +103,40 @@ const Scene = memo(function Scene({
           <path className="gv-cross-static" d={scene.crossLinkPath} />
         ))}
 
-      {/* dots grouped by SRS state — a handful of paths for the whole tree */}
-      <path className="gv-dot gv-dot-new" d={scene.dotPathsByState.new} />
-      <path className="gv-dot gv-dot-reviewed" d={scene.dotPathsByState.reviewed} />
-      <path className="gv-dot gv-dot-due" d={scene.dotPathsByState.due} />
+      {/* review state as rings (red due, green reviewed; none when new) */}
+      {scene.ringPathsByState.reviewed && (
+        <path
+          d={scene.ringPathsByState.reviewed}
+          fill="none"
+          stroke={RING_REVIEWED}
+          strokeWidth={1.75}
+        />
+      )}
+      {scene.ringPathsByState.due && (
+        <path d={scene.ringPathsByState.due} fill="none" stroke={RING_DUE} strokeWidth={1.75} />
+      )}
+
+      {/* dots filled with their branch color — a handful of paths for the whole tree */}
+      {scene.dotPathsByBranch.map(({ branch, d }) => (
+        <path
+          key={branch}
+          className="gv-dot gv-dot-new"
+          d={d}
+          style={branch >= 0 ? { fill: branchColor(branch) } : undefined}
+        />
+      ))}
 
       {/* root */}
       {scene.rootNode && (
-        <circle className="gv-root" cx={scene.rootNode.x} cy={scene.rootNode.y} r={ROOT_R} />
+        <circle
+          className="gv-root"
+          cx={scene.rootNode.x}
+          cy={scene.rootNode.y}
+          r={ROOT_R}
+          style={
+            scene.rootNode.branch >= 0 ? { fill: branchColor(scene.rootNode.branch) } : undefined
+          }
+        />
       )}
 
       {showLabels &&
@@ -108,10 +156,41 @@ const Scene = memo(function Scene({
   )
 })
 
+function readLegendOpen(): boolean {
+  try {
+    return localStorage.getItem(LEGEND_KEY) === 'open'
+  } catch {
+    return false
+  }
+}
+
+/** An inline edit started from the graph's action bar. */
+interface GraphEdit {
+  kind: 'rename' | 'add'
+  /** Absolute path of the card being renamed, or of the parent getting a child. */
+  path: number[]
+  draft: string
+}
+
 export function GraphView({ onNavigated }: Props) {
-  const { state, navTo, navBack, navRoot } = useApp()
+  const { state, navTo, navBack, navRoot, renameRoot, saveNodeAtPath, addNodeAtPath } = useApp()
+  const showHelp = useUiStore((s) => s.showHelp)
+  const showOnboarding = useUiStore((s) => s.showOnboarding)
   const i18n = useT()
   const { mindMap } = state
+
+  // The legend starts collapsed behind an info button; the choice is remembered.
+  const [legendOpen, setLegendOpen] = useState(readLegendOpen)
+  const toggleLegend = () => {
+    const next = !legendOpen
+    setLegendOpen(next)
+    try {
+      localStorage.setItem(LEGEND_KEY, next ? 'open' : 'closed')
+    } catch {
+      // Storage unavailable: the choice lasts for this session only.
+    }
+  }
+  const [edit, setEdit] = useState<GraphEdit | null>(null)
 
   const containerRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -287,6 +366,13 @@ export function GraphView({ onNavigated }: Props) {
   }, [hovered, mindMap.root])
   const showLabels = scene.visibleNodes.length <= LABEL_NODE_LIMIT
 
+  // The card the action bar acts on: the cursor node as drawn.
+  const actionTarget = useMemo(() => {
+    if (!currentNode) return null
+    const node = findNodeAtPath(mindMap.root, currentNode.path)
+    return node ? { path: currentNode.path, node } : null
+  }, [currentNode, mindMap.root])
+
   // All tags on the full map (not just the focused subtree) for the filter menu.
   const allTags = useMemo(() => collectAllTags(mindMap.root), [mindMap.root])
   // Visible nodes carrying the filtered tag — highlighted over the dimmed scene.
@@ -320,6 +406,14 @@ export function GraphView({ onNavigated }: Props) {
     rootPosRef.current = { x: rootX, y: rootY }
   }, [rootX, rootY])
   const parentLinkRef = useRef<HTMLButtonElement>(null)
+  // World position of the cursor node, where the action bar sits (below it).
+  const selPosRef = useRef<{ x: number; y: number } | null>(null)
+  const actionBarRef = useRef<HTMLDivElement>(null)
+  // Container width for applyTransform, which the once-registered wheel handler calls.
+  const widthRef = useRef(0)
+  useLayoutEffect(() => {
+    widthRef.current = size.w
+  }, [size.w])
 
   const applyTransform = () => {
     const t = transformRef.current
@@ -330,7 +424,38 @@ export function GraphView({ onNavigated }: Props) {
       link.style.left = `${p.x * t.k + t.x}px`
       link.style.top = `${p.y * t.k + t.y - (ROOT_R * t.k + 12)}px`
     }
+    const bar = actionBarRef.current
+    const sp = selPosRef.current
+    if (bar && sp) {
+      bar.style.left = `${clamp(sp.x * t.k + t.x, 8, Math.max(8, widthRef.current - 8))}px`
+      bar.style.top = `${sp.y * t.k + t.y + ROOT_R + 14}px`
+    }
   }
+
+  // Move the cursor node toward the middle of the view, keeping the zoom. With
+  // `keepDepth`, the pan stops where it would push nodes within that depth off
+  // screen, so the overview stays whole while the selection moves to the middle.
+  const centerOnPath = (key: string, keepDepth?: number) => {
+    if (!size.w || !size.h) return
+    const n = data.nodes.find((d) => d.path.join(',') === key)
+    if (!n) return
+    const t = transformRef.current
+    let x = size.w / 2 - n.x * t.k
+    let y = size.h / 2 - n.y * t.k
+    if (keepDepth !== undefined) {
+      const b = boundsAtDepth(keepDepth)
+      // Labels run sideways from their dots, so leave more room left and right.
+      const padX = Math.min(160, size.w * 0.15)
+      const padY = 48
+      const fit = (v: number, lo: number, hi: number) =>
+        lo <= hi ? clamp(v, lo, hi) : (lo + hi) / 2
+      x = fit(x, size.w - padX - b.maxX * t.k, padX - b.minX * t.k)
+      y = fit(y, size.h - padY - b.maxY * t.k, padY - b.minY * t.k)
+    }
+    transformRef.current = { ...t, x, y }
+    applyTransform()
+  }
+  const centeredOnceRef = useRef(false)
 
   // Frame the nodes within `depth` and adopt that as the zoom→depth baseline.
   const frameDepth = (depth: number) => {
@@ -357,8 +482,94 @@ export function GraphView({ onNavigated }: Props) {
     // layout and then set the visible depth: a deliberate state update here.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     frameDepth(overviewDepth)
+    // The first time the graph has a size (it just opened), bring the selected
+    // card toward the middle (as far as the overview allows), so you land where
+    // you were rather than on the overview's centre.
+    if (!centeredOnceRef.current && size.w && size.h) {
+      centeredOnceRef.current = true
+      if (selKey !== focusKey) centerOnPath(selKey, overviewDepth)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, size.w, size.h, overviewDepth])
+
+  // Keep the cursor in view: when the selection moves off-screen (arrow keys,
+  // search, a bookmark), pan so it is centred again.
+  useEffect(() => {
+    const n = data.nodes.find((d) => d.path.join(',') === selKey)
+    if (!n || !size.w || !size.h) return
+    const t = transformRef.current
+    const sx = n.x * t.k + t.x
+    const sy = n.y * t.k + t.y
+    const m = 48
+    if (sx < m || sx > size.w - m || sy < m || sy > size.h - m) centerOnPath(selKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selKey])
+
+  // Place the action bar under the cursor node whenever either changes.
+  const selX = currentNode?.x
+  const selY = currentNode?.y
+  useLayoutEffect(() => {
+    selPosRef.current = selX === undefined || selY === undefined ? null : { x: selX, y: selY }
+    // Re-run when the bar mounts or changes size (edit) so it is placed at once.
+    applyTransform()
+  }, [selX, selY, edit, size.w])
+
+  const startEdit = (kind: GraphEdit['kind']) => {
+    if (!actionTarget) return
+    setEdit({
+      kind,
+      path: actionTarget.path,
+      draft: kind === 'rename' ? actionTarget.node.title : '',
+    })
+  }
+
+  const commitEdit = (close: boolean) => {
+    if (!edit) return
+    const draft = edit.draft.trim()
+    if (edit.kind === 'rename') {
+      const node = findNodeAtPath(mindMap.root, edit.path)
+      if (draft && node && draft !== node.title) {
+        if (edit.path.length === 0) renameRoot(draft)
+        else saveNodeAtPath(edit.path, draft, node.note, node.attachments)
+      }
+      setEdit(null)
+      return
+    }
+    if (draft) addNodeAtPath(edit.path, draft)
+    // Adding stays open (cleared) so several children can be typed in a row.
+    setEdit(close ? null : { ...edit, draft: '' })
+  }
+
+  // F2 / R rename and N adds a child while the graph is showing. Handled in the
+  // capture phase so the app's column shortcuts for the same keys don't also run.
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => undefined)
+  useEffect(() => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
+      if (edit || state.mode !== 'normal' || showHelp || showOnboarding) return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (target) {
+        if (target.isContentEditable) return
+        if (
+          target.closest('input, textarea, select, button, a, [role="button"], [role="menuitem"]')
+        )
+          return
+      }
+      let kind: GraphEdit['kind']
+      if (e.key === 'n' || e.key === 'N') kind = 'add'
+      else if (e.key === 'F2' || e.key === 'r' || e.key === 'R') kind = 'rename'
+      else return
+      if (!actionTarget) return
+      e.preventDefault()
+      e.stopPropagation()
+      startEdit(kind)
+    }
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keyHandlerRef.current(e)
+    window.addEventListener('keydown', onKey, { capture: true })
+    return () => window.removeEventListener('keydown', onKey, { capture: true })
+  }, [])
 
   // Wheel zoom (non-passive so we can preventDefault page scroll).
   useEffect(() => {
@@ -656,10 +867,11 @@ export function GraphView({ onNavigated }: Props) {
                 className="gv-overlay-focus"
                 transform={`translate(${currentNode.x},${currentNode.y})`}
               >
+                <circle r={ROOT_R + 6} style={{ fill: 'hsl(var(--primary))', opacity: 0.2 }} />
                 <circle className="gv-focus" r={ROOT_R + 4} />
               </g>
             )}
-            {currentNode && !showLabels && (
+            {currentNode && currentNode.depth > 0 && (
               <text
                 className="gv-label gv-label-focus"
                 x={labelX(currentNode)}
@@ -804,48 +1016,147 @@ export function GraphView({ onNavigated }: Props) {
         </span>
       </div>
 
-      {/* legend */}
-      <div className="absolute right-3 bottom-3 z-10 grid gap-1.5 rounded-xl border border-border bg-card/85 px-3 py-2.5 text-[11px] text-muted-foreground backdrop-blur">
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#f43f5e]" /> {i18n.graphLegendDue}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#34d399]" /> {i18n.graphLegendReviewed}
-        </div>
-        <div className="flex items-center gap-2">
-          <span
-            className="h-2.5 w-2.5 rounded-full"
-            style={{ background: 'hsl(var(--primary))' }}
-          />{' '}
-          {i18n.graphLegendNotReviewed}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="inline-block h-0 w-5 border-t-2 border-dashed border-[#34d399]" /> [[wiki
-          link]]
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full border-2 border-muted-foreground/50" />{' '}
-          {i18n.graphLegendCollapsed}
-        </div>
-        <div className="text-muted-foreground/60">
-          {scene.visibleNodes.length.toLocaleString()} / {data.nodeCount.toLocaleString()}{' '}
-          {i18n.graphNodesWord}
-          {data.maxDepth > 1 && ` · ${i18n.graphDepthWord} ${effectiveDepth}/${data.maxDepth}`}
-        </div>
-        {tagFilter && (
-          <div className="flex items-center gap-2">
-            <span
-              className="h-2.5 w-2.5 rounded-full"
-              style={{ background: tagHexColor(tagFilter) }}
+      {/* action bar under the selected card: rename, add a child, open in columns */}
+      {actionTarget && (
+        <div
+          ref={actionBarRef}
+          role="toolbar"
+          aria-label={i18n.graphActionsAria(actionTarget.node.title)}
+          className="absolute z-20 -translate-x-1/2 flex items-center gap-0.5 rounded-lg border border-border bg-popover/95 p-0.5 shadow-md backdrop-blur"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          {edit ? (
+            <input
+              autoFocus
+              value={edit.draft}
+              onChange={(e) => setEdit({ ...edit, draft: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  commitEdit(false)
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setEdit(null)
+                }
+              }}
+              onBlur={() => commitEdit(true)}
+              onFocus={(e) => e.target.select()}
+              placeholder={
+                edit.kind === 'rename' ? i18n.graphRenamePlaceholder : i18n.graphAddChildPlaceholder
+              }
+              aria-label={edit.kind === 'rename' ? i18n.graphRename : i18n.graphAddChild}
+              className="h-7 w-56 rounded-md border border-primary/50 bg-background px-2 text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/40"
             />
-            #{tagFilter} · {tagMatches.length} {i18n.graphNodesWord}
+          ) : (
+            <>
+              <button
+                onClick={() => startEdit('rename')}
+                title={`${i18n.graphRename} (F2)`}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                {i18n.graphRename}
+              </button>
+              <button
+                onClick={() => startEdit('add')}
+                title={`${i18n.graphAddChild} (N)`}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <CornerDownRight className="h-3.5 w-3.5" />
+                {i18n.graphAddChild}
+              </button>
+              <button
+                onClick={() => {
+                  navTo(actionTarget.path)
+                  onNavigated?.()
+                }}
+                title={i18n.graphOpenInColumns}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Columns3 className="h-3.5 w-3.5" />
+                {i18n.graphOpenInColumns}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* legend — collapsed behind an info button by default */}
+      <div className="absolute right-3 bottom-3 z-10 flex flex-col items-end gap-2">
+        {legendOpen && (
+          <div
+            id="gv-legend"
+            className="grid gap-1.5 rounded-xl border border-border bg-card/90 px-3 py-2.5 text-[11px] text-muted-foreground backdrop-blur"
+          >
+            <div className="flex items-center gap-2">
+              <span className="flex -space-x-0.5">
+                {[0, 1, 2, 3].map((i) => (
+                  <span
+                    key={i}
+                    className="h-2.5 w-2.5 rounded-full ring-1 ring-card"
+                    style={{ background: branchColor(i) }}
+                  />
+                ))}
+              </span>
+              {i18n.graphLegendBranch}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full border-2" style={{ borderColor: RING_DUE }} />
+              {i18n.graphLegendRingDue}
+            </div>
+            <div className="flex items-center gap-2">
+              <span
+                className="h-3 w-3 rounded-full border-2"
+                style={{ borderColor: RING_REVIEWED }}
+              />
+              {i18n.graphLegendRingReviewed}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/60" />
+              {i18n.graphLegendNoRing}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="inline-block h-0 w-5 border-t-2 border-dashed border-[#34d399]" />
+              {i18n.graphLegendWikiLink}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full border-2 border-muted-foreground/50" />
+              {i18n.graphLegendCollapsed}
+            </div>
+            <div className="text-muted-foreground/60">
+              {scene.visibleNodes.length.toLocaleString()} / {data.nodeCount.toLocaleString()}{' '}
+              {i18n.graphNodesWord}
+              {data.maxDepth > 1 && ` · ${i18n.graphDepthWord} ${effectiveDepth}/${data.maxDepth}`}
+            </div>
+            {tagFilter && (
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-2.5 w-2.5 rounded-full"
+                  style={{ background: tagHexColor(tagFilter) }}
+                />
+                #{tagFilter} · {tagMatches.length} {i18n.graphNodesWord}
+              </div>
+            )}
+            {focusPath && focusRoot && (
+              <div className="text-primary/80">{i18n.graphFocused(focusRoot.title)}</div>
+            )}
           </div>
         )}
-        {focusPath && focusRoot && (
-          <div className="text-primary/80">
-            ⊙ focused: <span className="font-medium">{focusRoot.title}</span> · Up / Fit to exit
-          </div>
-        )}
+        <button
+          onClick={toggleLegend}
+          aria-expanded={legendOpen}
+          aria-controls="gv-legend"
+          aria-label={legendOpen ? i18n.graphLegendHide : i18n.graphLegendShow}
+          title={legendOpen ? i18n.graphLegendHide : i18n.graphLegendShow}
+          className={cn(
+            'inline-flex h-8 w-8 items-center justify-center rounded-lg border bg-card/90 backdrop-blur transition-colors',
+            legendOpen
+              ? 'border-primary/50 text-foreground'
+              : 'border-border text-muted-foreground hover:text-foreground'
+          )}
+        >
+          {legendOpen ? <X className="h-3.5 w-3.5" /> : <Info className="h-3.5 w-3.5" />}
+        </button>
       </div>
     </div>
   )

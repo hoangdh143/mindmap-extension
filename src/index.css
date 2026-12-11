@@ -632,3 +632,120 @@ html.eink *::after {
   scroll-behavior: auto !important;
   caret-color: hsl(var(--foreground)) !important;
 }
+
+/* Note media: embedded videos and images */
+.note-media-block { margin: 0.6em 0; }
+.note-video {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border));
+  margin: 0.5em 0;
+}
+.note-video iframe, .note-video video { display: block; border: 0; background: #000; }
+.note-video-facade {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  width: 100%;
+  cursor: pointer;
+  color: hsl(var(--foreground));
+  background:
+    radial-gradient(120% 90% at 50% 40%, hsl(var(--primary) / 0.22), transparent 70%),
+    hsl(var(--muted));
+}
+.note-video-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  padding-left: 0.2rem;
+  border-radius: 9999px;
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+  box-shadow: 0 6px 20px hsl(var(--primary) / 0.35);
+  transition: transform 150ms ease;
+}
+.note-video-facade:hover .note-video-play,
+.note-video-facade:focus-visible .note-video-play { transform: scale(1.08); }
+.note-video-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 90%;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+.note-video-open {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 6px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background) / 0.75);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.note-video:hover .note-video-open, .note-video-open:focus-visible { opacity: 1; }
+.markdown-body a.note-video-open { text-decoration: none; }
+.markdown-body img.note-image, img.note-image {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  width: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  margin: 0.5em 0;
+  cursor: zoom-in;
+  border: 1px solid hsl(var(--border) / 0.6);
+}
+.note-image-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  padding: 0.35em 0.6em;
+  border-radius: 6px;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted));
+}
+/* Images inside the note editor */
+.milkdown-note .ProseMirror img { max-width: 100%; max-height: 320px; border-radius: 8px; }
+.milkdown-note .ProseMirror img.ProseMirror-selectednode { outline: 2px solid hsl(var(--primary)); }
+
+/* Cards Claude just added or changed */
+.claude-changed {
+  border-color: hsl(var(--primary) / 0.7) !important;
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.18);
+  animation: claude-glow 2.4s ease-in-out 3;
+}
+@keyframes claude-glow {
+  50% { box-shadow: 0 0 0 5px hsl(var(--primary) / 0.32); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .claude-changed { animation: none; }
+}
+/* [[card links]] inside a card's plain-text preview */
+.card-link-inline {
+  color: hsl(var(--primary));
+  border-bottom: 1px dashed hsl(var(--primary) / 0.5);
+  cursor: pointer;
+}
+.card-link-inline:hover { border-bottom-style: solid; }

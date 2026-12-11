@@ -8,9 +8,10 @@ import { getT, type Lang } from '@/lib/i18n'
 import { mergeMindMapTrees, trimStack } from '@/lib/mergeMindMap'
 import { type AppState, createInitialState, type AppMode, LAST_SESSION_KEY } from './AppState'
 import { AppContext, type AppContextValue } from './useApp'
-import { persistMindMap, idbGetMindMap } from '@/lib/mindmapStore'
+import { persistMindMap, idbGetMindMap, preloadMindMapSync } from '@/lib/mindmapStore'
 import {
   type MindMap,
+  createMindMap,
   enterChild,
   goUp,
   goToRoot,
@@ -43,11 +44,45 @@ import type { Attachment } from '../models/Attachment'
 import { normalizeTag } from '@/lib/tags'
 import { mindMapRootToZip, parseMindMapFile } from '@/lib/mindmapZip'
 import { folderMapVersion, loadFolderMap, saveFolderMap } from '@/lib/localFolder'
+import { diffTrees } from '@/lib/treeDiff'
+import { useSyncStore } from './syncStore'
 
 const MAX_REVIEW_SESSION = 50
+const MAX_HISTORY = 100
+/** Days with at least one review, as YYYY-MM-DD (read by the review page's streak). */
+const REVIEW_DAYS_KEY = 'mindmap_review_days'
+
+function recordReviewDay() {
+  try {
+    const today = new Date().toLocaleDateString('en-CA') // YYYY-MM-DD, local time
+    const raw: unknown = JSON.parse(localStorage.getItem(REVIEW_DAYS_KEY) ?? '[]')
+    const days = Array.isArray(raw) ? raw.filter((d): d is string => typeof d === 'string') : []
+    if (days.includes(today)) return
+    localStorage.setItem(REVIEW_DAYS_KEY, JSON.stringify([...days, today].slice(-400)))
+  } catch {
+    // Storage unavailable: the streak just isn't kept.
+  }
+}
+
+/** The map with a different tree, keeping the selection where it still exists. */
+function withRoot(mm: MindMap, root: MindMap['root']): MindMap {
+  const stack = trimStack(root, mm.stack)
+  const parent = getNodeAtPath(root, stack)
+  return {
+    ...mm,
+    root,
+    stack,
+    selectedChild: Math.min(mm.selectedChild, Math.max(0, parent.children.length - 1)),
+  }
+}
 
 type Action =
-  | { type: 'SET_MINDMAP'; mindMap: MindMap }
+  /** `history: false` for changes that aren't edits (loading, merging). */
+  | { type: 'SET_MINDMAP'; mindMap: MindMap; history?: false }
+  | { type: 'UNDO' }
+  /** A different map is opening: start from `mindMap` with no history or modes. */
+  | { type: 'RESET_SESSION'; mindMap: MindMap }
+  | { type: 'REDO' }
   | { type: 'SET_MODE'; mode: AppMode }
   | { type: 'SET_INPUT'; text: string }
   | { type: 'INCREMENT_ADD_CHILD_TRIGGER' }
@@ -62,8 +97,50 @@ type Action =
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
-    case 'SET_MINDMAP':
-      return { ...state, mindMap: action.mindMap }
+    case 'SET_MINDMAP': {
+      const changed = action.mindMap.root !== state.mindMap.root
+      if (!changed || action.history === false) return { ...state, mindMap: action.mindMap }
+      return {
+        ...state,
+        mindMap: action.mindMap,
+        past: [...state.past, state.mindMap.root].slice(-MAX_HISTORY),
+        future: [],
+      }
+    }
+    case 'RESET_SESSION':
+      return {
+        ...state,
+        mindMap: action.mindMap,
+        mode: 'normal',
+        inputText: '',
+        searchResults: [],
+        searchIndex: 0,
+        reviewQueue: [],
+        reviewSessionTotal: 0,
+        reviewRevealed: false,
+        past: [],
+        future: [],
+      }
+    case 'UNDO': {
+      const root = state.past.at(-1)
+      if (!root) return state
+      return {
+        ...state,
+        mindMap: withRoot(state.mindMap, root),
+        past: state.past.slice(0, -1),
+        future: [...state.future, state.mindMap.root],
+      }
+    }
+    case 'REDO': {
+      const root = state.future.at(-1)
+      if (!root) return state
+      return {
+        ...state,
+        mindMap: withRoot(state.mindMap, root),
+        past: [...state.past, state.mindMap.root],
+        future: state.future.slice(0, -1),
+      }
+    }
     case 'SET_MODE':
       return { ...state, mode: action.mode, inputText: '' }
     case 'SET_INPUT':
@@ -125,9 +202,59 @@ const dispatch = appStore.getState().dispatch
 /** The latest app state, for callbacks (never stale, unlike a render-time closure). */
 const getState = (): AppState => appStore.getState().state
 
+// Tell the user what Claude changed, highlight those cards, and offer to
+// undo the edit or go to it.
+function announceExternalEdit(before: MindMap['root'], after: MindMap['root']) {
+  const t = getT(getState().settings.language)
+  const { changes, removed } = diffTrees(before, after)
+  useSyncStore.getState().showRecent(changes)
+  let added = 0
+  for (const kind of changes.values()) if (kind === 'added') added++
+  const edited = changes.size - added
+  const first = changes.keys().next()
+  const firstPath = first.done ? null : findPathById(after, first.value)
+  toast(t.claudeUpdatedTitle, {
+    description: t.claudeUpdatedSummary(added, edited, removed),
+    duration: 10_000,
+    action: firstPath
+      ? {
+          label: t.claudeShowMe,
+          onClick: () => {
+            const mm = getState().mindMap
+            const path = findPathById(mm.root, first.done ? '' : first.value)
+            if (path) dispatch({ type: 'SET_MINDMAP', mindMap: navigateToPath(mm, path) })
+          },
+        }
+      : undefined,
+    cancel: {
+      label: t.undo,
+      onClick: () => {
+        if (getState().mindMap.root === after) {
+          dispatch({ type: 'UNDO' })
+          useSyncStore.getState().clearRecent()
+        }
+      },
+    },
+  })
+}
+
+/** Start a review session over the cards due in the open map. */
+function beginReview() {
+  const s = getState()
+  const due = collectDueNodes(s.mindMap.root)
+  if (due.length === 0) {
+    toast(getT(s.settings.language).noReviewItems)
+    return
+  }
+  // Shuffle so order can't be gamed by positional memory
+  const shuffled = [...due].sort(() => Math.random() - 0.5)
+  // Cap session size to prevent queue overwhelm
+  const queue = shuffled.slice(0, MAX_REVIEW_SESSION)
+  dispatch({ type: 'START_REVIEW', queue, sessionTotal: queue.length })
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const state = useStore(appStore, (store) => store.state)
-  const undoMindMapRef = useRef<MindMap | null>(null)
   const [previewLang, setPreviewLang] = useState<Lang | null>(null)
 
   // ── Mindmap URL persistence ────────────────────────────────────────────────
@@ -156,6 +283,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const status = { cancelled: false }
     const existing = searchParams.get('id')
+
+    // The store outlives this component: drop whatever map was open before.
+    if (getState().mindMap.root.id !== existing) {
+      dispatch({
+        type: 'RESET_SESSION',
+        mindMap: (existing ? preloadMindMapSync(existing) : null) ?? createMindMap(),
+      })
+    }
+    useSyncStore.getState().clearRecent()
 
     if (!existing) {
       // Fresh visit with no id → clean, empty mindmap under a new session id.
@@ -194,13 +330,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           // the save effect writes them out.
           const browserTime = Date.parse(fromBrowser?.updatedAt ?? '') || 0
           if (fromBrowser?.root && browserTime > Number(fromFolder.version)) {
-            dispatch({ type: 'SET_MINDMAP', mindMap: focus(fromBrowser) })
+            dispatch({ type: 'SET_MINDMAP', mindMap: focus(fromBrowser), history: false })
           } else {
             folderRootRef.current = fromFolder.mindMap.root
-            dispatch({ type: 'SET_MINDMAP', mindMap: focus(fromFolder.mindMap) })
+            dispatch({ type: 'SET_MINDMAP', mindMap: focus(fromFolder.mindMap), history: false })
           }
         } else if (fromBrowser?.root) {
-          dispatch({ type: 'SET_MINDMAP', mindMap: focus(fromBrowser) })
+          dispatch({ type: 'SET_MINDMAP', mindMap: focus(fromBrowser), history: false })
         }
       } catch (e) {
         if (!status.cancelled)
@@ -208,6 +344,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } finally {
         if (!status.cancelled) {
           hydratedRef.current = true
+          // `?review=1` (from the maps or review page): start reviewing right away.
+          const params = new URLSearchParams(window.location.search)
+          if (params.get('review') === '1') {
+            params.delete('review')
+            window.history.replaceState(null, '', `?${params.toString()}`)
+            beginReview()
+          }
           // Write out anything the folder doesn't have yet (a newer browser
           // copy, or a map the folder lost).
           if (
@@ -286,6 +429,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             const parent = getNodeAtPath(merged, stack)
             dispatch({
               type: 'SET_MINDMAP',
+              history: false,
               mindMap: {
                 ...s.mindMap,
                 root: merged,
@@ -305,6 +449,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         folderVersionRef.current = result.version
         folderRootRef.current = saved
+        useSyncStore.getState().markSaved('you')
       } catch (e) {
         toast.error(t.localFolderSaveFailed(String(e)))
       }
@@ -336,23 +481,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const fresh = await loadFolderMap(id)
         if (!fresh || getState().mindMap.root !== folderRootRef.current) return
         const s = getState()
-        const stack = trimStack(fresh.mindMap.root, s.mindMap.stack)
-        const parent = getNodeAtPath(fresh.mindMap.root, stack)
+        const before = s.mindMap.root
         folderVersionRef.current = fresh.version
         folderRootRef.current = fresh.mindMap.root
-        dispatch({
-          type: 'SET_MINDMAP',
-          mindMap: {
-            ...s.mindMap,
-            root: fresh.mindMap.root,
-            stack,
-            selectedChild: Math.min(
-              s.mindMap.selectedChild,
-              Math.max(0, parent.children.length - 1)
-            ),
-          },
-        })
-        toast.message(getT(s.settings.language).localFolderUpdated)
+        // Recorded in the undo history, so Claude's edit can be undone.
+        dispatch({ type: 'SET_MINDMAP', mindMap: withRoot(s.mindMap, fresh.mindMap.root) })
+        useSyncStore.getState().markSaved('claude')
+        announceExternalEdit(before, fresh.mindMap.root)
       } catch {
         // Extension not reachable right now; try again on the next tick.
       } finally {
@@ -572,34 +707,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (node.children.length === 0) return
     const toDelete = node.children[s.mindMap.selectedChild]
     if (!toDelete) return
-    undoMindMapRef.current = s.mindMap
     dispatch({ type: 'SET_MINDMAP', mindMap: deleteSelected(s.mindMap) })
     toast(`Deleted "${toDelete.title}"`, {
       action: {
-        label: 'Undo',
-        onClick: () => {
-          if (undoMindMapRef.current) {
-            dispatch({ type: 'SET_MINDMAP', mindMap: undoMindMapRef.current })
-            undoMindMapRef.current = null
-          }
-        },
+        label: getT(getState().settings.language).undo,
+        onClick: () => dispatch({ type: 'UNDO' }),
       },
     })
   }, [])
 
-  const startReview = useCallback(() => {
-    const s = getState()
-    const due = collectDueNodes(s.mindMap.root)
-    if (due.length === 0) {
-      toast(getT(s.settings.language).noReviewItems)
-      return
-    }
-    // Shuffle so order can't be gamed by positional memory
-    const shuffled = [...due].sort(() => Math.random() - 0.5)
-    // Cap session size to prevent queue overwhelm
-    const queue = shuffled.slice(0, MAX_REVIEW_SESSION)
-    dispatch({ type: 'START_REVIEW', queue, sessionTotal: queue.length })
-  }, [])
+  const startReview = useCallback(() => beginReview(), [])
 
   const reviewRate = useCallback((quality: number) => {
     const s = getState()
@@ -613,6 +730,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const updated = updateNodeOnPath(s.mindMap, item.path, (n) => reviewNode(n, quality))
       dispatch({ type: 'REVIEW_PASS', mindMap: updated })
     }
+    recordReviewDay()
   }, [])
 
   const toggleReveal = useCallback(() => {
@@ -632,6 +750,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'SET_MINDMAP', mindMap: updated })
     toast(getT(s.settings.language).markedAsLearned)
   }, [])
+
+  const goToCard = useCallback((path: number[]) => {
+    dispatch({ type: 'SET_MINDMAP', mindMap: navigateToPath(getState().mindMap, path) })
+  }, [])
+
+  const undo = useCallback(() => dispatch({ type: 'UNDO' }), [])
+  const redo = useCallback(() => dispatch({ type: 'REDO' }), [])
 
   const startSearch = useCallback(() => {
     dispatch({ type: 'SET_MODE', mode: 'search' })
@@ -809,17 +934,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const node = currentNode(mm)
     const toDelete = node.children[mm.selectedChild]
     if (!toDelete) return
-    undoMindMapRef.current = s.mindMap
     dispatch({ type: 'SET_MINDMAP', mindMap: deleteSelected(mm) })
     toast(`Deleted "${toDelete.title}"`, {
       action: {
-        label: 'Undo',
-        onClick: () => {
-          if (undoMindMapRef.current) {
-            dispatch({ type: 'SET_MINDMAP', mindMap: undoMindMapRef.current })
-            undoMindMapRef.current = null
-          }
-        },
+        label: getT(getState().settings.language).undo,
+        onClick: () => dispatch({ type: 'UNDO' }),
       },
     })
   }, [])
@@ -903,6 +1022,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value: AppContextValue = {
     state,
+    undo,
+    redo,
+    goToCard,
     navDown,
     navUp,
     navEnter,

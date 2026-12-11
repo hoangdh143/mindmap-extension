@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { useT } from '@/lib/useTranslation'
+import { usePageT } from '@/lib/useTranslation'
+import { getT, type T } from '@/lib/i18n'
+import { AppContext } from '@/state/useApp'
 import { cn } from '@/lib/utils'
 import { Network, Columns, Keyboard, Sparkles, BookOpen, Check, ArrowRight } from 'lucide-react'
 
@@ -11,8 +13,16 @@ interface Props {
   onClose: () => void
 }
 
+/** The app's strings inside a map (live language preview included), or the saved language elsewhere. */
+function useTourT(): T {
+  const app = useContext(AppContext)
+  const pageT = usePageT()
+  return app ? getT(app.previewLang ?? app.state.settings.language) : pageT
+}
+
+// Shown on first launch, both on the maps page and inside a map.
 export function OnboardingTour({ onClose }: Props) {
-  const t = useT()
+  const t = useTourT()
   const [step, setStep] = useState(0)
 
   const steps = [
@@ -23,6 +33,11 @@ export function OnboardingTour({ onClose }: Props) {
       isWelcome: true,
     },
     {
+      icon: <Sparkles className="h-6 w-6" />,
+      title: t.onbStep3Title,
+      body: t.onbStep3Body,
+    },
+    {
       icon: <Columns className="h-6 w-6" />,
       title: t.onbStep1Title,
       body: t.onbStep1Body,
@@ -31,11 +46,6 @@ export function OnboardingTour({ onClose }: Props) {
       icon: <Keyboard className="h-6 w-6" />,
       title: t.onbStep2Title,
       body: t.onbStep2Body,
-    },
-    {
-      icon: <Sparkles className="h-6 w-6" />,
-      title: t.onbStep3Title,
-      body: t.onbStep3Body,
     },
     {
       icon: <BookOpen className="h-6 w-6" />,

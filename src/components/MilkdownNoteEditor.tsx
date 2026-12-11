@@ -1,4 +1,4 @@
-import { useRef, useCallback, useEffect } from 'react'
+import { useRef, useCallback, useEffect, useState } from 'react'
 import { Editor, rootCtx, defaultValueCtx, editorViewCtx } from '@milkdown/core'
 import { Milkdown, MilkdownProvider, useEditor } from '@milkdown/react'
 import { commonmark } from '@milkdown/preset-commonmark'
@@ -8,9 +8,11 @@ import { listener, listenerCtx } from '@milkdown/plugin-listener'
 import { getMarkdown, replaceAll, $view, $prose } from '@milkdown/utils'
 import { TextSelection, Plugin, PluginKey } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
-import { Check, Link2 } from 'lucide-react'
+import { Check, Link2, ImagePlus, Clapperboard } from 'lucide-react'
 import katex from 'katex'
 import { processImageFile } from '@/models/Attachment'
+import { parseVideoUrl } from '@/lib/media'
+import { useT } from '@/lib/useTranslation'
 
 // ProseMirror v1.25.6 changed renderSpec to only recognise DOM text-nodes
 // (nodeType === 3) as DOM objects.  The math plugin's toDOM returns an element
@@ -60,6 +62,26 @@ async function insertImageFromFile(view: EditorView, file: File, pos: number) {
   }
 }
 
+// Put a video link in its own paragraph (replacing the current one when it is
+// empty). A paragraph that holds only a video link is shown as an embedded player.
+function insertVideoLink(view: EditorView, url: string) {
+  const { schema, selection } = view.state
+  const link = schema.marks['link']
+  const paragraph = schema.nodes['paragraph']
+  if (!link || !paragraph) return
+  const node = paragraph.create(null, schema.text(url, [link.create({ href: url })]))
+  const { $from } = selection
+  let tr = view.state.tr
+  if ($from.depth >= 1 && $from.parent.type === paragraph && $from.parent.content.size === 0) {
+    tr = tr.replaceWith($from.before($from.depth), $from.after($from.depth), node)
+  } else {
+    const at = $from.depth >= 1 ? $from.after(1) : selection.from
+    tr = tr.insert(at, node)
+  }
+  view.dispatch(tr.scrollIntoView())
+  view.focus()
+}
+
 // Lets the user add images by pasting (Ctrl/Cmd+V) or dragging files into the
 // editor. Image files are intercepted before ProseMirror's default handlers and
 // turned into inline image nodes; non-image pastes/drops fall through untouched.
@@ -69,6 +91,13 @@ const imagePasteDrop = $prose(
       key: new PluginKey('inline-image-paste-drop'),
       props: {
         handlePaste(view, event) {
+          // A pasted video link becomes an embed, in a paragraph of its own.
+          const text = event.clipboardData?.getData('text/plain').trim() ?? ''
+          if (text && !/\s/.test(text) && parseVideoUrl(text)) {
+            event.preventDefault()
+            insertVideoLink(view, text)
+            return true
+          }
           const items = Array.from(event.clipboardData?.items ?? [])
           const files = items
             .filter((i) => i.kind === 'file' && i.type.startsWith('image/'))
@@ -186,6 +215,10 @@ function EditorCore({
 }
 
 export function MilkdownNoteEditor({ value, onSave, onCancel, saveRef, clickCoords }: Props) {
+  const t = useT()
+  const imageInputRef = useRef<HTMLInputElement>(null)
+  const [videoUrl, setVideoUrl] = useState<string | null>(null)
+  const [videoError, setVideoError] = useState(false)
   const editorValue = normalizeForEditor(value)
   const getRef = useRef<ReturnType<typeof useEditor>['get'] | null>(null)
   const clickCoordsRef = useRef(clickCoords)
@@ -211,6 +244,31 @@ export function MilkdownNoteEditor({ value, onSave, onCancel, saveRef, clickCoor
     })
   }, [])
 
+  const withView = useCallback((fn: (view: EditorView) => void) => {
+    getRef.current?.()?.action((ctx) => fn(ctx.get(editorViewCtx)))
+  }, [])
+
+  const insertImages = (files: FileList | null) => {
+    if (!files) return
+    withView((view) => {
+      const pos = view.state.selection.from
+      for (const file of Array.from(files)) {
+        if (file.type.startsWith('image/')) void insertImageFromFile(view, file, pos)
+      }
+    })
+  }
+
+  const insertVideo = () => {
+    const url = (videoUrl ?? '').trim()
+    if (!parseVideoUrl(url)) {
+      setVideoError(true)
+      return
+    }
+    withView((view) => insertVideoLink(view, url))
+    setVideoUrl(null)
+    setVideoError(false)
+  }
+
   useEffect(() => {
     if (saveRef) saveRef.current = handleSave
   }, [handleSave, saveRef])
@@ -234,7 +292,76 @@ export function MilkdownNoteEditor({ value, onSave, onCancel, saveRef, clickCoor
       <MilkdownProvider>
         <EditorCore value={editorValue} getRef={getRef} clickCoordsRef={clickCoordsRef} />
       </MilkdownProvider>
+      {videoUrl !== null && (
+        <div className="mt-1.5" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center gap-1">
+            <input
+              autoFocus
+              value={videoUrl}
+              onChange={(e) => {
+                setVideoUrl(e.target.value)
+                setVideoError(false)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  insertVideo()
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setVideoUrl(null)
+                  setVideoError(false)
+                }
+              }}
+              placeholder={t.mediaVideoUrlPlaceholder}
+              aria-label={t.mediaVideoUrlPlaceholder}
+              aria-invalid={videoError}
+              className="h-6 min-w-0 flex-1 rounded border border-border bg-background px-2 text-[12px] outline-none focus:ring-1 focus:ring-primary/50"
+            />
+            <button
+              type="button"
+              onClick={insertVideo}
+              className="h-6 rounded bg-primary px-2 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              {t.mediaInsert}
+            </button>
+          </div>
+          {videoError && (
+            <p className="mt-1 text-[11px] text-destructive" role="alert">
+              {t.mediaVideoUrlInvalid}
+            </p>
+          )}
+        </div>
+      )}
       <div className="flex gap-1 items-center mt-1.5">
+        <button
+          type="button"
+          onClick={() => imageInputRef.current?.click()}
+          title={t.mediaAddImageTitle}
+          className="h-5 px-2 rounded text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors flex items-center gap-1"
+        >
+          <ImagePlus className="h-3 w-3" /> {t.mediaAddImage}
+        </button>
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            insertImages(e.target.files)
+            e.target.value = ''
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => setVideoUrl((v) => (v === null ? '' : null))}
+          title={t.mediaAddVideoTitle}
+          className="h-5 px-2 rounded text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors flex items-center gap-1"
+        >
+          <Clapperboard className="h-3 w-3" /> {t.mediaAddVideo}
+        </button>
         <button
           type="button"
           onClick={wrapSelectionAsLink}

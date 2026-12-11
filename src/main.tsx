@@ -24,6 +24,7 @@ import { AppProvider } from '@/state/AppContext'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import App from './App'
 import { MapsPage } from '@/pages/MapsPage'
+import { ReviewPage } from '@/pages/ReviewPage'
 import { queryClient } from '@/lib/queryClient'
 import { applyTheme, loadSettings } from '@/models/Settings'
 
@@ -38,7 +39,7 @@ createRoot(rootElement).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <TooltipProvider>
-          <Toaster richColors />
+          <Toaster position="bottom-right" richColors closeButton />
           <Routes>
             <Route
               path="/dashboard"
@@ -49,6 +50,7 @@ createRoot(rootElement).render(
               }
             />
             <Route path="/maps" element={<MapsPage />} />
+            <Route path="/review" element={<ReviewPage />} />
             <Route path="*" element={<Navigate to="/maps" replace />} />
           </Routes>
         </TooltipProvider>

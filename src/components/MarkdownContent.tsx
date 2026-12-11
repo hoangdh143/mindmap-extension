@@ -4,7 +4,9 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import remarkGfm from 'remark-gfm'
 import { ArrowUpRight } from 'lucide-react'
-import type { Components } from 'react-markdown'
+import type { Components, ExtraProps } from 'react-markdown'
+import { parseVideoUrl } from '@/lib/media'
+import { NoteImage, VideoEmbed } from '@/components/NoteMedia'
 import { linkifyCardRefs, CARD_LINK_HREF } from '@/lib/cardLinks'
 
 interface Props {
@@ -23,6 +25,30 @@ function childrenText(children: React.ReactNode): string {
   if (typeof children === 'string') return children
   if (Array.isArray(children)) return children.map(childrenText).join('')
   return ''
+}
+
+type HastNode = NonNullable<ExtraProps['node']>
+
+/** The text inside a hast element (for a link's label). */
+function hastText(node: HastNode | HastNode['children'][number]): string {
+  if (node.type === 'text') return node.value
+  if ('children' in node) return node.children.map((c) => hastText(c)).join('')
+  return ''
+}
+
+/**
+ * A paragraph that holds nothing but one link to a video: the video it should
+ * embed, with the link's label (when it has its own label).
+ */
+function soleVideoLink(node: HastNode | undefined) {
+  if (!node) return null
+  const kids = node.children.filter((c) => !(c.type === 'text' && c.value.trim() === ''))
+  const only = kids[0]
+  if (kids.length !== 1 || only?.type !== 'element' || only.tagName !== 'a') return null
+  const { href } = only.properties
+  if (typeof href !== 'string') return null
+  const video = parseVideoUrl(href)
+  return video ? { video, label: hastText(only) } : null
 }
 
 /**
@@ -54,7 +80,26 @@ function normalizeMath(content: string): string {
 export function MarkdownContent({ content, className, onCardLink }: Props) {
   const components: Components = useMemo(
     () => ({
-      a: ({ href, children, ...props }) => {
+      // A video link on its own line becomes an embedded player.
+      p: ({ node, children, ...props }) => {
+        const found = soleVideoLink(node)
+        if (found) {
+          return (
+            <div className="note-media-block">
+              <VideoEmbed video={found.video} title={found.label} />
+            </div>
+          )
+        }
+        return <p {...props}>{children}</p>
+      },
+      // Images: `![alt](src)`; one whose source is a video link embeds the video.
+      img: ({ src, alt }) => {
+        if (typeof src !== 'string' || !src) return null
+        const video = parseVideoUrl(src)
+        if (video) return <VideoEmbed video={video} title={alt} />
+        return <NoteImage src={src} alt={alt ?? ''} />
+      },
+      a: ({ href, children, node: _node, ...props }) => {
         if (href === CARD_LINK_HREF) {
           const term = childrenText(children)
           // No handler (e.g. read-only contexts): show the term without a dead link.

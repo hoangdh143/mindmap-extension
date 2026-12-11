@@ -137,9 +137,15 @@ export function isDescendant(ancestor: MapNode, id: string): boolean {
   return found
 }
 
+/** When the card next falls due for review (ms since the epoch); null if never reviewed. */
+export function reviewTime(n: MapNode): number | null {
+  if (!n.lastReviewed) return null
+  return new Date(n.lastReviewed).getTime() + n.interval * 86_400_000
+}
+
 export function isDueForReview(n: MapNode, now = Date.now()): boolean {
-  if (!n.lastReviewed) return false
-  return now >= new Date(n.lastReviewed).getTime() + n.interval * 86_400_000
+  const at = reviewTime(n)
+  return at !== null && now >= at
 }
 
 /** SM-2, identical to reviewNode in the web app. */

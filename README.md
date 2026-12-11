@@ -35,6 +35,27 @@ and **New map** creates a file there.
 - Deleting a map from the app moves its file to the folder's hidden `.trash`
   folder.
 
+In the app:
+
+- **Three views** of the same map: columns, an outline you can type into
+  (Enter for a new card, Tab / Shift+Tab to indent), and a graph where you can
+  rename and add cards. Switch with the toolbar, **O** (outline) or **G** (graph).
+- **Notes** are Markdown with math, images (paste, drop or use the **Image**
+  button) and embedded videos: a YouTube, Vimeo or `.mp4` link on its own line
+  becomes a player. Nothing is loaded from the video site until you press play.
+- **Claude's edits** are highlighted on the cards they touched, with a toast to
+  undo them or jump to them. **Undo / redo** (⌘Z / ⇧⌘Z, or Ctrl+Z / Ctrl+Y)
+  covers your edits and Claude's.
+- **Ask Claude** on a card copies a ready-made request (expand, explain, add
+  examples, quiz me, reorganize) to paste into Claude Desktop.
+- **Search** shows results as you type, from this map and from your other maps.
+  **⌘K / Ctrl+K** opens a command palette for actions, cards and maps.
+- **Review**: add cards to spaced-repetition review; the **Daily review** page
+  lists what is due across all maps and keeps your streak.
+- **Export** a map as Markdown, a PNG image, or print it / save it as PDF.
+- **New map** offers templates: study topic, project plan, reading notes and
+  meeting notes.
+
 App settings (theme, font, language) are stored by your browser for this
 address. Keep the **App port** setting unchanged, or the app starts with fresh
 settings.

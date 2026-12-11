@@ -155,10 +155,11 @@ export function KeyboardHelpModal({ onClose, onRestartTour }: Props) {
 
 function StartPanel({ t }: { t: ReturnType<typeof useT> }) {
   const steps = [
+    // Working with Claude is what sets the app apart, so it comes first.
+    { title: t.helpStartStep4Title, body: t.helpStartStep4Body },
     { title: t.helpStartStep1Title, body: t.helpStartStep1Body },
     { title: t.helpStartStep2Title, body: t.helpStartStep2Body },
     { title: t.helpStartStep3Title, body: t.helpStartStep3Body },
-    { title: t.helpStartStep4Title, body: t.helpStartStep4Body },
   ]
   return (
     <div className="space-y-4">

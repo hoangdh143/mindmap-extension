@@ -11,6 +11,7 @@ import { createServer, type IncomingMessage, type ServerResponse, type Server } 
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { MapStore } from './store.js'
+import { searchMaps } from './search.js'
 
 const API = '/api/local'
 const MAX_UPLOAD_BYTES = 200 * 1024 * 1024
@@ -83,13 +84,33 @@ async function handleApi(
   if (route === '/maps' && method === 'GET') {
     const maps = await store.list()
     json(res, 200, {
-      maps: maps.map(({ id, file, title, nodeCount, modified, version }) => ({
+      maps: maps.map(({ id, file, title, nodeCount, modified, version, topics, dueCount }) => ({
         id,
         file,
         title,
         nodeCount,
         modified,
         version,
+        topics,
+        dueCount,
+      })),
+    })
+    return
+  }
+
+  if (route === '/search' && method === 'GET') {
+    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+    const q = params.get('q') ?? ''
+    const limit = Math.min(200, Math.max(1, Number(params.get('limit')) || 20))
+    const { hits } = await searchMaps(store, q, { limit })
+    json(res, 200, {
+      results: hits.map(({ mapId, mapTitle, nodeId, title, path, snippet }) => ({
+        mapId,
+        mapTitle,
+        nodeId,
+        title,
+        path,
+        snippet,
       })),
     })
     return

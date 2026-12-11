@@ -1,8 +1,10 @@
-import { useEffect, useCallback, lazy, Suspense } from 'react'
+import { useEffect, useCallback, useState, lazy, Suspense } from 'react'
 import { useApp } from './state/useApp'
 import { currentNode } from './models/MindMap'
 import { Columns } from './components/Columns'
+import { OutlineView } from './components/OutlineView'
 import { Toolbar } from './components/Toolbar'
+import { CommandPalette } from './components/CommandPalette'
 import { ReviewDialog } from './components/ReviewDialog'
 const SettingsDialog = lazy(() =>
   import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog }))
@@ -15,7 +17,6 @@ const GraphView = lazy(() =>
 
 import { KeyboardHelpModal } from './components/KeyboardHelpModal'
 import { OnboardingTour, ONBOARDING_KEY } from './components/OnboardingTour'
-import { Toaster } from 'sonner'
 import { useUiStore } from './state/uiStore'
 
 // Fixes A1–A4: only treat a keypress as a global shortcut if focus is
@@ -51,6 +52,8 @@ export function App() {
     startSearch,
     nextResult,
     prevResult,
+    undo,
+    redo,
   } = useApp()
   const { mode, mindMap } = state
   const {
@@ -62,6 +65,8 @@ export function App() {
     setShowHelp,
     setShowOnboarding,
   } = useUiStore()
+
+  const [showPalette, setShowPalette] = useState(false)
 
   useEffect(() => {
     if (localStorage.getItem(ONBOARDING_KEY)) return
@@ -90,6 +95,17 @@ export function App() {
       const ctrl = e.ctrlKey || e.metaKey
 
       // Global combos
+      if (ctrl && (key === 'z' || key === 'Z')) {
+        e.preventDefault()
+        if (e.shiftKey) redo()
+        else undo()
+        return
+      }
+      if (ctrl && key === 'y') {
+        e.preventDefault()
+        redo()
+        return
+      }
       if (ctrl && key === 'f') {
         e.preventDefault()
         startSearch()
@@ -121,6 +137,12 @@ export function App() {
       if ((key === 'n' || key === 'N') && !isInteractiveControl(target)) {
         e.preventDefault()
         startAddChild()
+        return
+      }
+      // O toggles the outline view
+      if ((key === 'o' || key === 'O') && !ctrl && !isInteractiveControl(target)) {
+        e.preventDefault()
+        setViewMode(useUiStore.getState().viewMode === 'outline' ? 'columns' : 'outline')
         return
       }
       // G toggles between the column view and the graph view
@@ -222,7 +244,10 @@ export function App() {
       startSearch,
       nextResult,
       prevResult,
+      undo,
+      redo,
       toggleView,
+      setViewMode,
       setShowHelp,
     ]
   )
@@ -248,8 +273,12 @@ export function App() {
     <div className="h-screen h-[100dvh] flex flex-col bg-background text-foreground overflow-hidden">
       <Toolbar
         onHelpClick={() => setShowHelp(true)}
-        viewMode={viewMode}
-        onToggleView={toggleView}
+        onCommandPalette={() => setShowPalette(true)}
+      />
+      <CommandPalette
+        open={showPalette}
+        onOpenChange={setShowPalette}
+        onHelp={() => setShowHelp(true)}
       />
       {viewMode === 'graph' ? (
         <Suspense
@@ -261,6 +290,8 @@ export function App() {
         >
           <GraphView onNavigated={() => setViewMode('columns')} />
         </Suspense>
+      ) : viewMode === 'outline' ? (
+        <OutlineView />
       ) : (
         <Columns />
       )}
@@ -278,8 +309,6 @@ export function App() {
         />
       )}
       {showOnboarding && <OnboardingTour onClose={() => setShowOnboarding(false)} />}
-
-      <Toaster position="bottom-right" richColors closeButton />
     </div>
   )
 }

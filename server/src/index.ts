@@ -21,6 +21,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { type AppServer, startAppServer } from './http.js'
 import { type LoadedMap, MapStore } from './store.js'
+import { searchMaps } from './search.js'
 import {
   type MapNode,
   type NodeInput,
@@ -129,7 +130,12 @@ function countNodes(n: MapNode): number {
 const NodeInputSchema: z.ZodType<NodeInput> = z.lazy(() =>
   z.object({
     title: z.string().min(1).describe('Card title.'),
-    note: z.string().optional().describe('Card note, in Markdown. $…$ and $$…$$ render as math.'),
+    note: z
+      .string()
+      .optional()
+      .describe(
+        'Card note, in Markdown. $…$ and $$…$$ render as math, ![alt](https://…) shows an image, and a YouTube, Vimeo or .mp4 link on a line of its own shows as an embedded video.'
+      ),
     tags: z.array(z.string()).optional().describe('Topic tags, without the #.'),
     children: z.array(NodeInputSchema).optional().describe('Child cards, same shape.'),
   })
@@ -272,36 +278,11 @@ server.registerTool(
   },
   ({ query, file, limit }) =>
     run(async () => {
-      const files = file ? [file] : (await store.list()).map((m) => m.file)
-      const raw = query.trim().toLowerCase()
-      const tagOnly = raw.startsWith('#') ? raw.slice(1) : null
-      const max = limit ?? 30
-      const hits: string[] = []
-      let total = 0
-      for (const f of files) {
-        const map = await store.load(f)
-        const visit = (n: MapNode, trail: string[]) => {
-          const here = [...trail, n.title]
-          const match = tagOnly
-            ? n.tags.some((t) => t.includes(tagOnly))
-            : n.title.toLowerCase().includes(raw) ||
-              n.note.toLowerCase().includes(raw) ||
-              n.tags.some((t) => t.includes(raw))
-          if (match) {
-            total++
-            if (hits.length < max) {
-              const idx = n.note.toLowerCase().indexOf(raw)
-              const snippet =
-                idx >= 0
-                  ? ` — …${n.note.slice(Math.max(0, idx - 40), idx + 80).replace(/\s+/g, ' ')}…`
-                  : ''
-              hits.push(`- ${f}: ${here.join(' › ')} [id: ${n.id}]${snippet}`)
-            }
-          }
-          for (const c of n.children) visit(c, here)
-        }
-        visit(map.root, [])
-      }
+      const { hits: found, total } = await searchMaps(store, query, { file, limit: limit ?? 30 })
+      const hits = found.map(
+        (h) =>
+          `- ${h.file}: ${[...h.path, h.title].join(' › ')} [id: ${h.nodeId}]${h.snippet ? ` — ${h.snippet}` : ''}`
+      )
       if (!total) return `No cards match "${query}".`
       const more =
         total > hits.length

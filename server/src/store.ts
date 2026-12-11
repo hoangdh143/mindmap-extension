@@ -14,7 +14,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import JSZip from 'jszip'
-import { type MapNode, normalizeNode, walk } from './tree.js'
+import { type MapNode, normalizeNode, reviewTime, walk } from './tree.js'
 
 /** For promise chains whose failure is deliberately ignored. */
 const ignore = (): void => undefined
@@ -39,12 +39,19 @@ export interface MapSummary {
   /** Opaque change marker (the file's mtime in ms); changes on every write. */
   version: string
   sizeBytes: number
+  /** Titles of the first top-level cards (at most 5). */
+  topics: string[]
+  /** Cards due for review now. Computed when the summary is (re)built. */
+  dueCount: number
 }
 
 const TRASH = '.trash'
 
 export class MapStore {
-  private summaries = new Map<string, { mtimeMs: number; size: number; summary: MapSummary }>()
+  private summaries = new Map<
+    string,
+    { mtimeMs: number; size: number; summary: MapSummary; reviewTimes: number[] }
+  >()
   private locks = new Map<string, Promise<unknown>>()
 
   constructor(readonly dir: string) {}
@@ -120,6 +127,9 @@ export class MapStore {
           const stat = await fs.stat(abs)
           const cached = this.summaries.get(abs)
           if (cached?.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+            // Cards fall due as time passes, so recount from the cached times.
+            const now = Date.now()
+            cached.summary.dueCount = cached.reviewTimes.filter((t) => t <= now).length
             out.push(cached.summary)
             continue
           }
@@ -127,9 +137,13 @@ export class MapStore {
           const loaded = await this.load(rel)
           const fresh = await fs.stat(abs) // load may have written ids into the file
           let count = 0
-          walk(loaded.root, () => {
+          const reviewTimes: number[] = []
+          walk(loaded.root, (n) => {
             count++
+            const at = reviewTime(n)
+            if (at !== null) reviewTimes.push(at)
           })
+          const now = Date.now()
           const summary: MapSummary = {
             id: loaded.root.id,
             file: rel,
@@ -138,8 +152,15 @@ export class MapStore {
             modified: fresh.mtime.toISOString(),
             version: versionOf(fresh.mtimeMs),
             sizeBytes: fresh.size,
+            topics: loaded.root.children.slice(0, 5).map((c) => c.title),
+            dueCount: reviewTimes.filter((t) => t <= now).length,
           }
-          this.summaries.set(abs, { mtimeMs: fresh.mtimeMs, size: fresh.size, summary })
+          this.summaries.set(abs, {
+            mtimeMs: fresh.mtimeMs,
+            size: fresh.size,
+            summary,
+            reviewTimes,
+          })
           out.push(summary)
         } catch {
           // Not a mind map (some other .json or .zip); leave it out.

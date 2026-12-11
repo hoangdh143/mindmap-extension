@@ -10,6 +10,11 @@ import type { Lang } from '@/lib/i18n'
 
 export interface AppContextValue {
   state: AppState
+  /** Undo / redo the last change to the map (yours or Claude's). */
+  undo: () => void
+  redo: () => void
+  /** Select the card at `path` (child indexes from the root), showing its column. */
+  goToCard: (path: number[]) => void
   // Navigation
   navDown: () => void
   navUp: () => void

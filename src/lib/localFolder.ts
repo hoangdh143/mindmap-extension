@@ -21,6 +21,22 @@ export interface FolderMap {
   nodeCount: number
   modified: string
   version: string
+  /** Titles of the first top-level cards (at most 5). */
+  topics: string[]
+  /** Cards due for review now. */
+  dueCount: number
+}
+
+/** A card matching a folder-wide search. */
+export interface FolderSearchHit {
+  mapId: string
+  mapTitle: string
+  nodeId: string
+  title: string
+  /** Ancestor titles from the root down, excluding the card itself. */
+  path: string[]
+  /** Note excerpt around the match, or '' when only the title or tags match. */
+  snippet: string
 }
 
 async function failure(res: Response): Promise<Error> {
@@ -110,4 +126,16 @@ export async function deleteFolderMap(id: string): Promise<void> {
     headers: HEADERS,
   })
   if (!res.ok && res.status !== 404) throw await failure(res)
+}
+
+/** Cards in any map of the folder whose title, note or tags contain `query` (`#tag` matches tags only). */
+export async function searchAllMaps(query: string, limit = 20): Promise<FolderSearchHit[]> {
+  if (!query.trim()) return []
+  const params = new URLSearchParams({ q: query, limit: String(limit) })
+  const res = await fetch(`${API}/search?${params.toString()}`, {
+    headers: HEADERS,
+    cache: 'no-store',
+  })
+  if (!res.ok) throw await failure(res)
+  return ((await res.json()) as { results: FolderSearchHit[] }).results
 }

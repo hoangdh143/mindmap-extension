@@ -1,13 +1,14 @@
 import { create } from 'zustand'
 
-export type ViewMode = 'columns' | 'graph'
+export type ViewMode = 'columns' | 'graph' | 'outline'
 
 const VIEW_KEY = 'mindmap_view'
 
 function initialViewMode(): ViewMode {
   if (typeof window === 'undefined') return 'columns'
   try {
-    return localStorage.getItem(VIEW_KEY) === 'graph' ? 'graph' : 'columns'
+    const saved = localStorage.getItem(VIEW_KEY)
+    return saved === 'graph' || saved === 'outline' ? saved : 'columns'
   } catch {
     return 'columns'
   }
@@ -35,6 +36,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     }
     set({ viewMode })
   },
+  // G switches between columns and the graph (from the outline it opens the graph).
   toggleView: () => get().setViewMode(get().viewMode === 'graph' ? 'columns' : 'graph'),
   setShowHelp: (showHelp) => set({ showHelp }),
   setShowOnboarding: (showOnboarding) => set({ showOnboarding }),

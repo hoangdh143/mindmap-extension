@@ -1,6 +1,6 @@
 import { type MindMap, createMindMap } from '../models/MindMap'
 import { type Settings, loadSettings } from '../models/Settings'
-import type { SearchResult, DueNode } from '../models/Node'
+import type { SearchResult, DueNode, Node } from '../models/Node'
 import { preloadMindMapSync } from '../lib/mindmapStore'
 
 export type AppMode = 'normal' | 'rename' | 'search' | 'review' | 'settings'
@@ -17,6 +17,9 @@ export interface AppState {
   reviewRevealed: boolean
   addChildTrigger: number
   renameTrigger: number
+  /** Earlier map trees, newest last, for undo; and undone ones, for redo. */
+  past: Node[]
+  future: Node[]
 }
 
 export const LAST_SESSION_KEY = 'mindmap_last_id'
@@ -49,5 +52,7 @@ export function createInitialState(): AppState {
     reviewRevealed: false,
     addChildTrigger: 0,
     renameTrigger: 0,
+    past: [],
+    future: [],
   }
 }

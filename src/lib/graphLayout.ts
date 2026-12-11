@@ -3,9 +3,10 @@
  * flat, render-ready geometry using d3-hierarchy. Designed to stay cheap on very
  * large maps (10k+ nodes):
  *
- *  - All parent→child edges collapse into ONE combined SVG path string.
- *  - Node dots are emitted as a handful of combined arc-paths grouped by SRS
- *    state (instead of one DOM element per node).
+ *  - Parent→child edges collapse into one combined SVG path per top-level
+ *    branch (so each branch draws in its own color).
+ *  - Node dots are emitted as a handful of combined arc-paths grouped by
+ *    branch, plus review-state rings (instead of one DOM element per node).
  *  - A lowercase title → coordinate index is built in the same single pass that
  *    assigns paths, so resolving `[[wiki link]]` cross-links is O(1) per term
  *    rather than re-walking the tree.
@@ -40,6 +41,9 @@ export interface GraphNode {
   edge: string
   /** Topic tags on the underlying node. Drives the graph's tag filter. */
   tags: string[]
+  /** Index of the top-level branch the node belongs to (first element of its
+   *  absolute path); -1 for the map root. Drives the branch colors. */
+  branch: number
 }
 
 export interface CrossLink {
@@ -74,11 +78,20 @@ export interface GraphData {
  * to rebuild — only string concatenation over the already-laid-out nodes — so it
  * is recomputed whenever zooming crosses a depth threshold.
  */
+/** One combined path per top-level branch, so each branch draws in its color. */
+export interface BranchPath {
+  branch: number
+  d: string
+}
+
 export interface GraphScene {
-  /** Combined cubic-bezier path for every visible parent→child edge. */
-  treeLinkPath: string
-  /** One combined arc-path per SRS state for all visible non-root dots. */
-  dotPathsByState: Record<NodeState, string>
+  /** Visible parent→child edges, one combined path per top-level branch. */
+  linkPathsByBranch: BranchPath[]
+  /** Visible non-root dots, one combined arc-path per top-level branch. */
+  dotPathsByBranch: BranchPath[]
+  /** Review-state rings drawn around the dots of due / reviewed nodes (new
+   *  nodes have none), so the branch fill and the review state both show. */
+  ringPathsByState: { due: string; reviewed: string }
   /** Visible [[wiki link]] edges (both endpoints within the visible depth). */
   crossLinks: CrossLink[]
   /** Single static path for all visible cross-links. */
@@ -200,6 +213,7 @@ export function buildGraph(
       descendantCount: (node as Meta)._desc ?? 0,
       edge: '',
       tags: node.data.tags,
+      branch: ((node as Meta)._path ?? [])[0] ?? -1,
     }
     nodes.push(gn)
     gnByH.set(node, gn)
@@ -280,8 +294,14 @@ export function buildGraph(
  * zoom-threshold crossing — no layout, just string assembly over `data.nodes`.
  */
 export function buildScene(data: GraphData, visibleDepth: number): GraphScene {
-  const linkSegs: string[] = []
-  const dotSegs: Record<NodeState, string[]> = { due: [], reviewed: [], new: [] }
+  const linkSegs = new Map<number, string[]>()
+  const dotSegs = new Map<number, string[]>()
+  const ringSegs: { due: string[]; reviewed: string[] } = { due: [], reviewed: [] }
+  const push = (m: Map<number, string[]>, branch: number, seg: string) => {
+    const list = m.get(branch)
+    if (list) list.push(seg)
+    else m.set(branch, [seg])
+  }
   const summarySegs: string[] = []
   const visibleNodes: GraphNode[] = []
 
@@ -289,8 +309,9 @@ export function buildScene(data: GraphData, visibleDepth: number): GraphScene {
     if (n.depth > visibleDepth) continue
     visibleNodes.push(n)
     if (n.depth === 0) continue // root drawn separately (gv-root)
-    if (n.edge) linkSegs.push(n.edge)
-    dotSegs[n.state].push(circleArc(n.x, n.y, NODE_R))
+    if (n.edge) push(linkSegs, n.branch, n.edge)
+    push(dotSegs, n.branch, circleArc(n.x, n.y, NODE_R))
+    if (n.state !== 'new') ringSegs[n.state].push(circleArc(n.x, n.y, NODE_R + 2))
     // Frontier node with hidden children → collapsed-subtree indicator.
     if (n.depth === visibleDepth && n.childCount > 0) {
       const r = NODE_R + clamp(Math.log2(1 + n.descendantCount) * 2, 2.5, 16)
@@ -303,12 +324,9 @@ export function buildScene(data: GraphData, visibleDepth: number): GraphScene {
   )
 
   return {
-    treeLinkPath: linkSegs.join(''),
-    dotPathsByState: {
-      due: dotSegs.due.join(''),
-      reviewed: dotSegs.reviewed.join(''),
-      new: dotSegs.new.join(''),
-    },
+    linkPathsByBranch: [...linkSegs].map(([branch, segs]) => ({ branch, d: segs.join('') })),
+    dotPathsByBranch: [...dotSegs].map(([branch, segs]) => ({ branch, d: segs.join('') })),
+    ringPathsByState: { due: ringSegs.due.join(''), reviewed: ringSegs.reviewed.join('') },
     crossLinks,
     crossLinkPath: crossLinks.map((c) => `M${c.sx},${c.sy}L${c.tx},${c.ty}`).join(''),
     summaryRingPath: summarySegs.join(''),

@@ -17,6 +17,10 @@ import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import { notePreview } from '@/lib/cardLinks'
+import { noteMedia } from '@/lib/media'
+import { branchColorForPath } from '@/lib/branchColors'
+import { claudePrompts, copyClaudePrompt } from '@/lib/claudePrompts'
+import { useSyncStore } from '@/state/syncStore'
 import { tagChipClasses, collectAllTags, normalizeTag } from '@/lib/tags'
 import {
   Paperclip,
@@ -26,6 +30,9 @@ import {
   Upload,
   Check,
   GraduationCap,
+  Sparkles,
+  Play,
+  CalendarClock,
   Copy,
   ChevronLeft,
   ChevronRight,
@@ -132,6 +139,13 @@ function computeColumns(mm: MindMap): ColumnInfo[] {
   return columns
 }
 
+/** Whole days until a card in review comes due (0 or less: due now); null when not in review. */
+function daysUntilReview(node: Node): number | null {
+  if (!node.lastReviewed) return null
+  const due = new Date(node.lastReviewed).getTime() + node.interval * 86_400_000
+  return Math.ceil((due - Date.now()) / 86_400_000)
+}
+
 interface NodeCardProps {
   node: Node
   isSelected: boolean
@@ -185,6 +199,26 @@ function NodeCardImpl({
   // Captured on first mount only; the effect below marks the card as seen so a
   // remount caused by virtualization recycling does not replay the animation.
   const [playEnterAnim] = useState(() => !animatedCardIds.has(node.id))
+  // Cards Claude just added or changed stay highlighted for a few seconds.
+  const recentKind = useSyncStore((s) => s.recent.get(node.id))
+  const branchColor = branchColorForPath(nodePath)
+  const [askMenu, setAskMenu] = useState<DOMRect | null>(null)
+  const askMenuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!askMenu) return
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key !== 'Escape') return
+      if (e instanceof MouseEvent && askMenuRef.current?.contains(e.target as globalThis.Node))
+        return
+      setAskMenu(null)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [askMenu])
   useEffect(() => {
     if (animatedCardIds.size > 5000) animatedCardIds.clear()
     animatedCardIds.add(node.id)
@@ -313,9 +347,17 @@ function NodeCardImpl({
   // outside the focused column. Empty when the note carries no readable text
   // (an image-only note, say), in which case no preview line is rendered.
   const preview = useMemo(
-    () => (isFocusedColumn ? '' : notePreview(node.note)),
+    () => (isFocusedColumn ? '' : notePreview(node.note, { keepCardRefs: true })),
     [isFocusedColumn, node.note]
   )
+  const media = useMemo(
+    () => (isFocusedColumn ? null : noteMedia(node.note)),
+    [isFocusedColumn, node.note]
+  )
+
+  // When this card comes up for review (for the button's label).
+  const days = daysUntilReview(node)
+  const reviewLabel = days === null ? null : days <= 0 ? t.reviewDueNow : t.reviewInDays(days)
 
   const commitTag = () => {
     const tag = normalizeTag(tagDraft)
@@ -480,9 +522,24 @@ function NodeCardImpl({
               : 'border-border/40 bg-card/50 hover:bg-card hover:border-border hover:shadow-sm',
           !isSelected && 'opacity-60 hover:opacity-100',
           isAnyEditing && 'opacity-30 pointer-events-none',
-          dragging && 'border-primary/60 bg-primary/5'
+          dragging && 'border-primary/60 bg-primary/5',
+          recentKind && 'claude-changed opacity-100'
         )}
       >
+        {/* Which top-level branch this card belongs to */}
+        {branchColor && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full"
+            style={{ background: branchColor }}
+          />
+        )}
+        {recentKind && (
+          <span className="absolute -top-2 right-3 z-10 flex items-center gap-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground shadow-sm">
+            <Sparkles className="h-2.5 w-2.5" />
+            {recentKind === 'added' ? t.claudeAddedBadge : t.claudeChangedBadge}
+          </span>
+        )}
         {/* Drag handle — left edge, visible on hover */}
         <div
           draggable
@@ -698,7 +755,7 @@ function NodeCardImpl({
                       e.stopPropagation()
                       clickNode([...parentPath, index], 0)
                     }}
-                    className="touch-target h-5 w-5 flex items-center justify-center rounded text-primary hover:bg-primary/10 transition-colors focus:outline-none focus:ring-1 focus:ring-primary/50"
+                    className="touch-target h-5 w-5 flex items-center justify-center rounded text-primary hover:bg-primary/10 transition-colors focus:outline-none focus:ring-1 focus:ring-primary/50 max-sm:hidden"
                   >
                     <ChevronRight className="h-3.5 w-3.5" />
                   </button>
@@ -821,8 +878,46 @@ function NodeCardImpl({
           code block), so the paragraph is dropped rather than left blank. */}
         {!isFocusedColumn && preview && (
           <p className="mt-1.5 text-[13px] text-muted-foreground/70 line-clamp-3 leading-relaxed">
-            {preview}
+            {preview.split(/\[\[([^\]]+)\]\]/).map((part, i) =>
+              i % 2 === 0 ? (
+                part
+              ) : (
+                <button
+                  key={i}
+                  type="button"
+                  className="card-link-inline"
+                  title={t.goToCardNamed(part)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    openOrCreateCard(part, nodePath)
+                  }}
+                >
+                  {part}
+                </button>
+              )
+            )}
           </p>
+        )}
+        {media && (media.firstImage !== null || media.videos > 0) && (
+          <div className="mt-1.5 flex items-center gap-1.5">
+            {media.firstImage && (
+              <img
+                src={media.firstImage}
+                alt=""
+                loading="lazy"
+                className="h-10 w-14 rounded object-cover border border-border/50"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none'
+                }}
+              />
+            )}
+            {media.videos > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                <Play className="h-2.5 w-2.5 fill-current" />
+                {t.mediaVideoChip(media.videos)}
+              </span>
+            )}
+          </div>
         )}
 
         {/* Note area — visible for all focused-column cards so one click always edits */}
@@ -1022,11 +1117,64 @@ function NodeCardImpl({
                           : 'bg-teal-500/10 text-teal-600 dark:text-teal-400 hover:bg-teal-500/20'
                       )}
                     >
-                      <GraduationCap className="h-3 w-3" />
-                      {isLearned ? t.learned : t.learn}
+                      {isLearned ? (
+                        <CalendarClock className="h-3 w-3" />
+                      ) : (
+                        <GraduationCap className="h-3 w-3" />
+                      )}
+                      {isLearned ? (reviewLabel ?? t.learned) : t.learn}
                     </button>
                   )
                 })()}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setAskMenu(askMenu ? null : e.currentTarget.getBoundingClientRect())
+                  }}
+                  title={t.askClaudeHint}
+                  aria-haspopup="menu"
+                  aria-expanded={askMenu !== null}
+                  className="flex items-center gap-1 h-6 px-2 rounded-md text-[11px] font-medium transition-colors bg-primary/10 text-primary hover:bg-primary/20"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  {t.askClaude}
+                </button>
+                {askMenu &&
+                  createPortal(
+                    <div
+                      ref={askMenuRef}
+                      role="menu"
+                      style={{
+                        position: 'fixed',
+                        top: Math.min(askMenu.bottom + 4, window.innerHeight - 240),
+                        left: Math.min(askMenu.left, window.innerWidth - 272),
+                      }}
+                      className="z-[9999] w-64 overflow-hidden rounded-lg border border-border bg-popover py-1 shadow-lg"
+                    >
+                      <p className="px-3 pb-1 pt-1.5 text-[11px] text-muted-foreground">
+                        {t.askClaudeHint}
+                      </p>
+                      {claudePrompts(
+                        t,
+                        state.mindMap.root.title,
+                        getPathTitles(state.mindMap.root, nodePath).slice(1)
+                      ).map((p) => (
+                        <button
+                          key={p.id}
+                          role="menuitem"
+                          onClick={() => {
+                            setAskMenu(null)
+                            void copyClaudePrompt(t, p.prompt)
+                          }}
+                          className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted"
+                        >
+                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>,
+                    document.body
+                  )}
                 <button
                   onClick={(e) => {
                     e.stopPropagation()
@@ -1053,14 +1201,15 @@ function NodeCardImpl({
                   title={t.addTag}
                   aria-label={t.addTag}
                   onClick={() => setAddingTag(true)}
-                  className="h-6 w-6 flex items-center justify-center rounded-md text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted transition-colors"
+                  className="touch-show h-6 w-6 flex items-center justify-center rounded-md text-muted-foreground/60 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground hover:bg-muted transition-all"
                 >
                   <TagIcon className="h-3 w-3" />
                 </button>
                 <button
                   title={t.addFiles}
+                  aria-label={t.addFiles}
                   onClick={() => fileInputRef.current?.click()}
-                  className="h-6 w-6 flex items-center justify-center rounded-md text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted transition-colors"
+                  className="touch-show h-6 w-6 flex items-center justify-center rounded-md text-muted-foreground/60 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground hover:bg-muted transition-all"
                 >
                   <Paperclip className="h-3 w-3" />
                 </button>
@@ -1524,13 +1673,15 @@ function VirtualColumnBody({
     index: number
     position: 'before' | 'after'
   } | null>(null)
-  // Symmetric space lets even the first and last cards reach the viewport center.
-  const [centerPadding, setCenterPadding] = useState(0)
+  // The selected card sits near the top of its column (TOP_GAP below the edge),
+  // so its note has the rest of the column to grow into. Space after the last
+  // card lets even that one scroll up to the same line.
+  const [viewportHeight, setViewportHeight] = useState(0)
 
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
-    const update = () => setCenterPadding(Math.round(el.clientHeight / 2))
+    const update = () => setViewportHeight(el.clientHeight)
     update()
     const ro = new ResizeObserver(update)
     ro.observe(el)
@@ -1540,7 +1691,7 @@ function VirtualColumnBody({
   // An empty column has nothing to centre, so the padding would only push the
   // "add node" footer a full screen below the fold — leaving a blank column with
   // no visible affordance at all.
-  const rowPadding = col.nodes.length === 0 ? 0 : centerPadding
+  const endPadding = col.nodes.length === 0 ? 0 : Math.max(0, viewportHeight - 160)
 
   // TanStack Virtual returns functions the React Compiler cannot memoize safely,
   // so the compiler skips this component; that is expected.
@@ -1550,11 +1701,9 @@ function VirtualColumnBody({
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 72,
     overscan: 5,
-    paddingStart: rowPadding,
-    paddingEnd: rowPadding,
-    // The measured row includes the card's bottom spacing; compensate so the
-    // visible card itself, rather than its layout wrapper, is centered.
-    scrollPaddingStart: 8,
+    paddingStart: TOP_GAP,
+    paddingEnd: endPadding,
+    scrollPaddingStart: TOP_GAP,
   })
 
   // A column that has never aligned yet is brand new on screen: it mounts at
@@ -1583,7 +1732,7 @@ function VirtualColumnBody({
         const animate = hasAlignedRef.current && !reduceMotion
         hasAlignedRef.current = true
         virtualizer.scrollToIndex(Math.min(col.selectedIndex, col.nodes.length - 1), {
-          align: 'center',
+          align: 'start',
           behavior: animate ? 'smooth' : 'auto',
         })
       })
@@ -1623,7 +1772,7 @@ function VirtualColumnBody({
       scroller.removeEventListener('wheel', noteUserScroll)
       scroller.removeEventListener('touchmove', noteUserScroll)
     }
-  }, [alignmentKey, col.selectedIndex, col.isFocused, col.nodes.length, centerPadding]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [alignmentKey, col.selectedIndex, col.isFocused, col.nodes.length, viewportHeight]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div
@@ -1774,8 +1923,12 @@ function VirtualColumnBody({
   )
 }
 
+/** Space above the selected card when its column scrolls to it. */
+const TOP_GAP = 20
 // Use same default width for focused and unfocused so navigating doesn't cause width jumps.
-const DEFAULT_WIDTHS = { focused: 280, unfocused: 280, preview: 224 }
+const DEFAULT_WIDTHS = { focused: 280, unfocused: 280, preview: 260 }
+/** Width of a collapsed ancestor column (a labeled rail). */
+const RAIL_WIDTH = 40
 const MIN_COL_WIDTH = 140
 const MAX_COL_WIDTH = 680
 
@@ -1907,7 +2060,14 @@ export function Columns() {
         const containerRect = container.getBoundingClientRect()
         const colRect = col.getBoundingClientRect()
         const colLeft = colRect.left - containerRect.left + container.scrollLeft
-        const targetScrollLeft = colLeft - (container.clientWidth - col.offsetWidth) / 2
+        // Centre the focused column together with the child column beside it,
+        // so the children are fully in view too.
+        const preview = container.querySelector<HTMLElement>('[data-preview="true"]')
+        const groupWidth = col.offsetWidth + (preview?.offsetWidth ?? 0)
+        const targetScrollLeft =
+          groupWidth <= container.clientWidth
+            ? colLeft - (container.clientWidth - groupWidth) / 2
+            : colLeft - (container.clientWidth - col.offsetWidth) / 2
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
         container.scrollTo({
           left: Math.max(0, targetScrollLeft),
@@ -1999,100 +2159,132 @@ export function Columns() {
       </div>
       {/* Desktop edge space lets the first and last focused columns reach center. */}
       {!isNarrow && <div aria-hidden className="w-1/2 shrink-0" />}
-      {columns.map((col, colIdx) => (
-        <div
-          key={colIdx}
-          data-testid={`column-${colIdx}`}
-          data-focused={col.isFocused ? 'true' : undefined}
-          style={{
-            width: isNarrow
-              ? '100vw'
-              : (colWidths[colIdx] ??
-                // Cap the focused column to the viewport so a tablet narrower
-                // than MAX_COL_WIDTH (e.g. iPad in portrait, ~656–768px) never
-                // pushes the card's right-edge controls (add-child "+", delete)
-                // off-screen. Desktop (≥680px) is unaffected.
-                (col.isFocused ? `min(${MAX_COL_WIDTH}px, 100vw)` : DEFAULT_WIDTHS.unfocused)),
-            flexShrink: 0,
-          }}
-          className={cn(
-            // `width` is deliberately NOT transitioned. The focused column is
-            // 400px wider than the others, so animating that change reflowed and
-            // re-wrapped every card in two columns *while* the container was
-            // panning — and, worse, the pan measured its target mid-transition
-            // and left the focused column ~400px off-centre with the selected
-            // card clipped by the viewport edge. Snapping the width means layout
-            // is settled before the pan measures anything; the pan alone carries
-            // the motion. The entrance fade also drops `slide-in-from-right`:
-            // the pan already conveys the direction.
-            'relative flex flex-col min-h-0 border-r border-border/60 animate-in fade-in-0 duration-200 transition-[background-color,border-color,box-shadow] ease-out motion-reduce:transition-none motion-reduce:animate-none',
-            isNarrow && 'snap-start',
-            col.isFocused
-              ? 'bg-muted/50 border-l-2 border-l-primary/40 shadow-[inset_2px_0_12px_hsl(var(--primary)/0.04)]'
-              : 'bg-background'
-          )}
-        >
-          {/* Phone-only column header: shows which node's children this column
+      {columns.map((col, colIdx) => {
+        // On wide screens, columns more than one level above the focused one
+        // collapse into narrow labeled rails: the path stays visible and
+        // clickable without pushing the focused column off-centre.
+        const collapsed = !isNarrow && colIdx < columns.length - 2
+        if (collapsed) {
+          const ancestor = col.nodes[col.selectedIndex]
+          const color = branchColorForPath([...col.parentPath, col.selectedIndex])
+          return (
+            <button
+              key={colIdx}
+              data-testid={`column-${colIdx}`}
+              onClick={() => navTo([...col.parentPath, col.selectedIndex])}
+              title={t.goToLevel(ancestor?.title ?? '')}
+              aria-label={t.goToLevel(ancestor?.title ?? '')}
+              className="group/rail relative flex shrink-0 flex-col items-center gap-2 border-r border-border/60 bg-background py-3 text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+              style={{ width: RAIL_WIDTH }}
+            >
+              <span
+                aria-hidden
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ background: color ?? 'hsl(var(--primary))' }}
+              />
+              <span className="min-h-0 truncate text-xs font-medium [writing-mode:vertical-rl]">
+                {ancestor?.title}
+              </span>
+            </button>
+          )
+        }
+        return (
+          <div
+            key={colIdx}
+            data-testid={`column-${colIdx}`}
+            data-focused={col.isFocused ? 'true' : undefined}
+            style={{
+              width: isNarrow
+                ? '100vw'
+                : (colWidths[colIdx] ??
+                  // Cap the focused column to the viewport so a tablet narrower
+                  // than MAX_COL_WIDTH (e.g. iPad in portrait, ~656–768px) never
+                  // pushes the card's right-edge controls (add-child "+", delete)
+                  // off-screen. Desktop (≥680px) is unaffected.
+                  (col.isFocused ? `min(${MAX_COL_WIDTH}px, 100vw)` : DEFAULT_WIDTHS.unfocused)),
+              flexShrink: 0,
+            }}
+            className={cn(
+              // `width` is deliberately NOT transitioned. The focused column is
+              // 400px wider than the others, so animating that change reflowed and
+              // re-wrapped every card in two columns *while* the container was
+              // panning — and, worse, the pan measured its target mid-transition
+              // and left the focused column ~400px off-centre with the selected
+              // card clipped by the viewport edge. Snapping the width means layout
+              // is settled before the pan measures anything; the pan alone carries
+              // the motion. The entrance fade also drops `slide-in-from-right`:
+              // the pan already conveys the direction.
+              'relative flex flex-col min-h-0 border-r border-border/60 animate-in fade-in-0 duration-200 transition-[background-color,border-color,box-shadow] ease-out motion-reduce:transition-none motion-reduce:animate-none',
+              isNarrow && 'snap-start',
+              col.isFocused
+                ? 'bg-muted/50 border-l-2 border-l-primary/40 shadow-[inset_2px_0_12px_hsl(var(--primary)/0.04)]'
+                : 'bg-background'
+            )}
+          >
+            {/* Phone-only column header: shows which node's children this column
               lists (the desktop layout conveys this with side-by-side columns +
               breadcrumb, both absent on a one-column phone) and gives a Back
               affordance to step up a level — otherwise the only way up is an
               undiscoverable horizontal swipe. */}
-          {isNarrow &&
-            (() => {
-              const parentTitle = getNodeAtPath(mindMap.root, col.parentPath).title
-              return (
-                <div className="flex items-center gap-1 h-12 shrink-0 border-b border-border/60 bg-muted/30 px-2">
-                  {colIdx > 0 ? (
-                    <button
-                      aria-label={t.backToParent(parentTitle)}
-                      onClick={() => navTo(col.parentPath)}
-                      className="touch-target h-9 w-9 -ml-0.5 flex items-center justify-center rounded-lg text-primary hover:bg-primary/10 active:bg-primary/20 transition-colors shrink-0"
-                    >
-                      <ChevronLeft className="h-5 w-5" />
-                    </button>
-                  ) : (
-                    <div className="h-9 w-9 flex items-center justify-center shrink-0">
-                      <Layers className="h-4 w-4 text-muted-foreground/50" />
+            {isNarrow &&
+              (() => {
+                const parentTitle = getNodeAtPath(mindMap.root, col.parentPath).title
+                return (
+                  <div className="flex items-center gap-1 h-12 shrink-0 border-b border-border/60 bg-muted/30 px-2">
+                    {colIdx > 0 ? (
+                      <button
+                        aria-label={t.backToParent(parentTitle)}
+                        onClick={() => navTo(col.parentPath)}
+                        className="touch-target h-9 w-9 -ml-0.5 flex items-center justify-center rounded-lg text-primary hover:bg-primary/10 active:bg-primary/20 transition-colors shrink-0"
+                      >
+                        <ChevronLeft className="h-5 w-5" />
+                      </button>
+                    ) : (
+                      <div className="h-9 w-9 flex items-center justify-center shrink-0">
+                        <Layers className="h-4 w-4 text-muted-foreground/50" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1 leading-none">
+                      <div className="text-[10px] uppercase tracking-wide text-muted-foreground/50 mb-0.5">
+                        {colIdx === 0 ? t.columnTopLevel : t.columnChildrenOf}
+                      </div>
+                      <div className="truncate text-sm font-semibold text-foreground">
+                        {parentTitle}
+                      </div>
                     </div>
-                  )}
-                  <div className="min-w-0 flex-1 leading-none">
-                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground/50 mb-0.5">
-                      {colIdx === 0 ? t.columnTopLevel : t.columnChildrenOf}
-                    </div>
-                    <div className="truncate text-sm font-semibold text-foreground">
-                      {parentTitle}
-                    </div>
+                    <span className="ml-1 shrink-0 text-[11px] tabular-nums text-muted-foreground/60">
+                      {colIdx + 1}/{columns.length}
+                    </span>
                   </div>
-                  <span className="ml-1 shrink-0 text-[11px] tabular-nums text-muted-foreground/60">
-                    {colIdx + 1}/{columns.length}
-                  </span>
-                </div>
-              )
-            })()}
-          {/* Column resize is a mouse-only affordance — hide it on phones. */}
-          {!isNarrow && (
-            <ResizeHandle
-              onMouseDown={startResize(
-                colIdx,
-                colWidths[colIdx] ?? (col.isFocused ? MAX_COL_WIDTH : DEFAULT_WIDTHS.unfocused)
-              )}
-              onDoubleClick={() => resetColWidth(colIdx)}
+                )
+              })()}
+            {/* Column resize is a mouse-only affordance — hide it on phones. */}
+            {!isNarrow && (
+              <ResizeHandle
+                onMouseDown={startResize(
+                  colIdx,
+                  colWidths[colIdx] ?? (col.isFocused ? MAX_COL_WIDTH : DEFAULT_WIDTHS.unfocused)
+                )}
+                onDoubleClick={() => resetColWidth(colIdx)}
+              />
+            )}
+            <VirtualColumnBody
+              col={col}
+              columnLabel={t.columnListLabel(getNodeAtPath(mindMap.root, col.parentPath).title)}
+              alignmentKey={stackKey}
+              editingCardId={editingCardId}
+              onEditingChange={setEditingCardId}
+              isInlineAdding={isInlineAdding}
+              onInlineAddingChange={
+                col.isFocused ? (adding) => setIsInlineAdding(adding) : undefined
+              }
+              pendingAddParentPath={pendingAddParentPath}
+              onClosePendingAdd={() => setPendingAddParentPath(null)}
+              titlePathMap={titlePathMap}
             />
-          )}
-          <VirtualColumnBody
-            col={col}
-            columnLabel={t.columnListLabel(getNodeAtPath(mindMap.root, col.parentPath).title)}
-            alignmentKey={stackKey}
-            editingCardId={editingCardId}
-            onEditingChange={setEditingCardId}
-            isInlineAdding={isInlineAdding}
-            onInlineAddingChange={col.isFocused ? (adding) => setIsInlineAdding(adding) : undefined}
-            pendingAddParentPath={pendingAddParentPath}
-            onClosePendingAdd={() => setPendingAddParentPath(null)}
-            titlePathMap={titlePathMap}
-          />
-        </div>
-      ))}
+          </div>
+        )
+      })}
       {/* Preview column — omitted on phones, where it would eat a whole screen. */}
       {!isNarrow &&
         (() => {
@@ -2102,32 +2294,39 @@ export function Columns() {
           if (!sel || sel.children.length === 0) return null
           return (
             <div
-              className="relative flex-shrink-0 border-r border-border/60 opacity-70"
-              style={{
-                width: getPreviewWidth(),
-                maskImage: 'linear-gradient(to right, black 60%, transparent 100%)',
-              }}
+              data-preview="true"
+              className="relative flex flex-shrink-0 flex-col border-r border-border/60 bg-background"
+              style={{ width: getPreviewWidth() }}
             >
+              <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/40 px-3 text-[11px] text-muted-foreground">
+                <ChevronRight className="h-3 w-3 shrink-0" />
+                <span className="truncate">{t.childrenOf(sel.title, sel.children.length)}</span>
+              </div>
               <ResizeHandle
                 onMouseDown={startResize(columns.length, getPreviewWidth())}
                 onDoubleClick={() => resetColWidth(columns.length)}
               />
-              <ScrollArea className="h-full">
+              <ScrollArea className="min-h-0 flex-1">
                 <div className="px-2.5 py-3">
-                  {sel.children.slice(0, 10).map((child, previewIdx) => (
-                    <div
+                  {sel.children.slice(0, 30).map((child, previewIdx) => (
+                    <button
                       key={child.id}
                       onClick={() => clickNode([...fc.parentPath, fc.selectedIndex], previewIdx)}
-                      className="rounded-lg px-3 py-2 mb-1.5 border border-border/40 bg-card/40 cursor-pointer hover:bg-card/70 hover:border-border/60 transition-colors"
+                      className="mb-1.5 flex w-full items-start gap-2 rounded-lg border border-border/40 bg-card/40 px-3 py-2 text-left transition-colors hover:border-border/60 hover:bg-card/80"
                     >
-                      <span className="text-xs text-muted-foreground line-clamp-1">
+                      <span className="min-w-0 flex-1 text-xs text-foreground/80 line-clamp-2">
                         {child.title}
                       </span>
-                    </div>
+                      {child.children.length > 0 && (
+                        <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                          {child.children.length}
+                        </span>
+                      )}
+                    </button>
                   ))}
-                  {sel.children.length > 10 && (
+                  {sel.children.length > 30 && (
                     <p className="text-xs text-muted-foreground text-center py-1">
-                      +{sel.children.length - 10} more
+                      {t.moreCards(sel.children.length - 30)}
                     </p>
                   )}
                 </div>

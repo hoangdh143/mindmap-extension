@@ -109,6 +109,31 @@ test('reads, searches and shows cards', async () => {
   assert.match(g.text, /cell\.png \(image\/png, 7 bytes\)/)
 })
 
+test('folder API lists topics and due counts, and searches', async () => {
+  await waitForApp()
+  const list = (await (await fetch(`${BASE}/api/local/maps`, { headers: H })).json()).maps
+  const bio = list.find((m) => m.file === 'Biology.mindmap.zip')
+  assert.deepEqual(bio.topics, ['Cells', 'Genetics'])
+  assert.equal(bio.dueCount, 1, 'Mitochondria is due')
+
+  const search = (q) =>
+    fetch(`${BASE}/api/local/search?q=${encodeURIComponent(q)}`, { headers: H }).then((r) => r.json())
+  const { results } = await search('unit of life')
+  assert.equal(results.length, 1)
+  assert.deepEqual(results[0], {
+    mapId: 'root',
+    mapTitle: 'Biology',
+    nodeId: 'cells',
+    title: 'Cells',
+    path: ['Biology'],
+    snippet: 'The basic unit of life.',
+  })
+  assert.deepEqual((await search('mito')).results.map((r) => r.path), [['Biology', 'Cells']])
+  assert.equal((await search('#core')).results[0].nodeId, 'cells')
+  assert.deepEqual((await search('')).results, [])
+  assert.equal((await fetch(`${BASE}/api/local/search?q=x`)).status, 403, 'needs the custom header')
+})
+
 test('edits a zip map, keeping and pruning attachments', async () => {
   const file = 'Biology.mindmap.zip'
   const add = await call('add_nodes', {
