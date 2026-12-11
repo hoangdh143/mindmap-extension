@@ -1,0 +1,109 @@
+# MindMap for Claude Desktop
+
+A Claude Desktop extension (MCP Bundle, `.mcpb`) that runs the MindMap app on
+your computer and lets Claude work on the same maps.
+
+Everything stays on your machine: maps are `.mindmap.zip` files in a folder you
+choose, the app is served from `127.0.0.1`, and it makes no requests to any
+other host. There is no account, cloud storage, or built-in AI provider. Claude
+is the AI, working on your maps through the extension's tools.
+
+Built from the app in `mindmap-web`, minus Supabase (auth, admin, cloud files),
+Vercel, and the in-app AI features (Explain, Expand, Chat, Feynman, Agent,
+WebLLM). Fonts are bundled instead of loaded from Google Fonts.
+
+## Install
+
+```bash
+npm install
+npm run pack        # builds the app and the server, writes mindmap.mcpb
+```
+
+Double-click `mindmap.mcpb`, or drag it into Claude Desktop → Settings →
+Extensions. Choose the **Mind maps folder** (default `~/Documents/MindMaps`).
+
+## Using it
+
+Ask Claude to "open my mind maps", or call **open_mindmap_app**. The app opens
+in your browser at `http://127.0.0.1:47123`. It lists every map in the folder,
+and **New map** creates a file there.
+
+- Edits in the app are saved to the folder within a second.
+- Claude's edits show up in an open map within a few seconds.
+- If both of you change the same map at once, the app keeps both sets of
+  changes.
+- Deleting a map from the app moves its file to the folder's hidden `.trash`
+  folder.
+
+App settings (theme, font, language) are stored by your browser for this
+address. Keep the **App port** setting unchanged, or the app starts with fresh
+settings.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `open_mindmap_app` | Opens the app at the list of maps, or at one map and card |
+| `list_mindmaps` | Lists the maps in the folder |
+| `read_mindmap` | Shows a map or branch as an outline with card ids |
+| `get_node` | Shows one card in full (note, tags, Feynman explanation, attachments, review state) |
+| `search_mindmaps` | Searches titles, notes and tags (`#tag` matches tags only) |
+| `create_mindmap` | Creates a map from nested cards or a Markdown outline |
+| `add_nodes` | Adds cards under a parent |
+| `update_node` | Changes title, note (replace or append), tags or Feynman explanation |
+| `delete_node` | Deletes a card and everything below it |
+| `move_node` | Moves a card to another parent or position |
+| `list_due_reviews` | Lists cards due for spaced-repetition review |
+| `record_review` | Records a 0–5 recall grade on the app's SM-2 schedule |
+
+Two prompts come with it: **quiz_me** (review the due cards) and **map_topic**
+(build a new map about a topic).
+
+## Layout
+
+```
+src/              the MindMap web app (React + Vite), built into extension/app
+server/src/       the MCP server + local web server, bundled into extension/server
+server/test/      end-to-end tests for the server
+extension/        the bundle that gets packed: manifest.json, icon, built app and server
+```
+
+One Node process, started by Claude Desktop, does both jobs:
+
+- **MCP server (stdio):** the tools above, working on files in the folder.
+- **Web server on 127.0.0.1:** serves `extension/app` plus a small folder API
+  under `/api/local`.
+
+The API only answers on the loopback address, checks the Host header, and needs
+a custom request header, so other websites can't read or change your maps.
+Edits from Claude and from the app go through the same per-file lock, and each
+save goes through a temp file and a rename.
+
+## Development
+
+```bash
+npm run check       # typecheck + lint + format check + server tests (run by pack)
+npm run build       # app + server into extension/
+npm test            # builds the server and runs its end-to-end tests
+npm run validate    # checks extension/manifest.json
+npm run dev         # Vite dev server; proxies /api/local to a running
+                    # extension server on MINDMAP_PORT (default 47123)
+```
+
+### Type safety and linting
+
+- **TypeScript** runs in `strict` mode plus `noUncheckedIndexedAccess`,
+  `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`,
+  `noImplicitReturns` and `noImplicitOverride`, for both the app
+  (`tsconfig.app.json`) and the server (`server/tsconfig.json`).
+- **ESLint** uses typescript-eslint's `strictTypeChecked` and
+  `stylisticTypeChecked` configs with type information, plus the React Hooks
+  (React Compiler) and fast-refresh rules. `npm run lint` fails on any warning.
+- **Data from outside the type system is validated, not cast.** Map files, the
+  folder API and browser storage go through `src/models/normalize.ts`; settings
+  through `loadSettings`; the server's maps through `normalizeNode` in
+  `server/src/tree.ts`. The Vietnamese strings are typed against the English
+  ones, so a missing translation is a compile error.
+
+`server/src/tree.ts` mirrors the app's `Node` model (`src/models/Node.ts`) and
+SM-2 `reviewNode`. If those change, update both.

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-latest.schema.json",
+  "manifest_version": "0.3",
+  "name": "mindmap",
+  "display_name": "MindMap",
+  "version": "0.3.0",
+  "description": "Mind maps you and Claude build together: a local MindMap app plus tools for Claude to read and edit your maps.",
+  "long_description": "Runs the MindMap app on your computer and keeps your maps as .mindmap.zip files in a folder you choose. Claude can list and read maps, search cards across them, create new maps from an outline, add, edit, move and delete cards, run spaced-repetition reviews on the app's SM-2 schedule, and open the app at any map. The app and Claude work on the same files: changes on either side show up on the other within seconds. No account, no cloud: everything stays on your computer.",
+  "author": { "name": "Hoang Dao" },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {
+        "MINDMAP_DIR": "${user_config.mindmap_dir}",
+        "MINDMAP_PORT": "${user_config.app_port}"
+      }
+    }
+  },
+  "tools": [
+    { "name": "list_mindmaps", "description": "List the mind map files in the folder." },
+    { "name": "read_mindmap", "description": "Show a map or branch as an outline with card ids." },
+    { "name": "get_node", "description": "Show one card in full." },
+    { "name": "search_mindmaps", "description": "Find cards by title, note or tag." },
+    { "name": "create_mindmap", "description": "Create a new map, optionally from an outline." },
+    { "name": "add_nodes", "description": "Add cards under a parent card." },
+    { "name": "update_node", "description": "Change a card's title, note, tags or Feynman explanation." },
+    { "name": "delete_node", "description": "Delete a card and its subtree." },
+    { "name": "move_node", "description": "Move a card to another parent or position." },
+    { "name": "list_due_reviews", "description": "List cards due for spaced-repetition review." },
+    { "name": "record_review", "description": "Record a review and schedule the next one." },
+    { "name": "open_mindmap_app", "description": "Open the MindMap app (served locally by this extension) at the list of maps or at one map." }
+  ],
+  "prompts": [
+    {
+      "name": "quiz_me",
+      "description": "Quiz me on the cards due for review in a map.",
+      "arguments": ["file"],
+      "text": "Use list_due_reviews for ${arguments.file} (or every map if none is given). For each due card, ask me to explain it without showing the note, wait for my answer, then show the note with get_node, grade my recall 0-5 and save it with record_review."
+    },
+    {
+      "name": "map_topic",
+      "description": "Build a new mind map about a topic.",
+      "arguments": ["topic"],
+      "text": "Create a mind map about ${arguments.topic} with create_mindmap: a clear root, 4-7 main branches, 2-4 levels deep, each card with a short Markdown note that explains it. Then show me the outline with read_mindmap."
+    }
+  ],
+  "keywords": ["mindmap", "notes", "outline", "flashcards", "spaced repetition"],
+  "license": "UNLICENSED",
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=18.0.0" }
+  },
+  "user_config": {
+    "mindmap_dir": {
+      "type": "directory",
+      "title": "Mind maps folder",
+      "description": "Folder holding your maps (.mindmap.zip or .json). The MindMap app and Claude both read and write here.",
+      "required": true,
+      "default": "${HOME}/Documents/MindMaps"
+    },
+    "app_port": {
+      "type": "number",
+      "title": "App port",
+      "description": "Port of the MindMap app on this computer (http://127.0.0.1:<port>). Keep it the same: the app's settings are stored per port. Change it only if another program uses it.",
+      "required": false,
+      "default": 47123,
+      "min": 1024,
+      "max": 65535
+    }
+  }
+}

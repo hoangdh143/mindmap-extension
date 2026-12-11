@@ -1,0 +1,634 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* Tells the UA which palette to paint the controls it draws itself with.
+       Without it they stay light whatever the theme: the "Remember me" checkbox
+       on the login/register pages was a solid white square on the dark
+       background, and the same applies to <select> dropdown popups, Firefox
+       scrollbars and autofill highlights. Re-declared per theme below. */
+    color-scheme: light;
+
+    /* Light: soft warm-neutral with violet accent */
+    --background: 250 30% 99%;
+    --foreground: 240 10% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 12%;
+    --primary: 256 70% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 250 20% 96%;
+    --secondary-foreground: 240 10% 18%;
+    --muted: 250 20% 96%;
+    --muted-foreground: 240 6% 46%;
+    --accent: 256 70% 96%;
+    --accent-foreground: 256 60% 30%;
+    --destructive: 0 72% 56%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 250 14% 90%;
+    --input: 250 14% 90%;
+    --ring: 256 70% 58%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    /* Dark: deep blue-slate with violet accent */
+    --background: 240 16% 7%;
+    --foreground: 250 20% 94%;
+    --card: 240 14% 13%;
+    --card-foreground: 250 20% 94%;
+    --popover: 240 14% 13%;
+    --popover-foreground: 250 20% 94%;
+    --primary: 256 80% 72%;
+    --primary-foreground: 240 16% 10%;
+    --secondary: 240 10% 18%;
+    --secondary-foreground: 250 20% 94%;
+    --muted: 240 10% 17%;
+    --muted-foreground: 240 8% 62%;
+    --accent: 256 30% 22%;
+    --accent-foreground: 256 80% 88%;
+    --destructive: 0 70% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 10% 22%;
+    --input: 240 10% 22%;
+    --ring: 256 80% 72%;
+  }
+}
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * { box-sizing: border-box; border-color: hsl(var(--border)); }
+  html, body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    margin: 0; padding: 0; overflow: hidden;
+    font-family: var(--font-body, 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  #root {
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  /* Soft app-wide ambient gradient (subtle, only in dark) */
+  .dark body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 0%, hsl(256 60% 30% / 0.18), transparent 60%),
+      radial-gradient(ellipse 60% 50% at 100% 100%, hsl(220 60% 30% / 0.15), transparent 60%);
+  }
+  #root { position: relative; z-index: 1; }
+}
+
+/* Scrollbars — slim and themed */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.25);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground) / 0.45); background-clip: content-box; }
+
+/* Hide the scrollbar while keeping the element scrollable (used by the phone
+   toolbar, where an 8px bar in a 48px-tall row looks broken). Registered as a
+   Tailwind v4 @utility so responsive variants (e.g. max-sm:no-scrollbar) work. */
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* Markdown body — friendlier defaults */
+.markdown-body { color: inherit; line-height: 1.65; }
+.markdown-body p { margin: 0.4em 0; }
+/* Tailwind's preflight resets `list-style: none` on ul/ol, which silently ate
+   the bullets and numbers from every markdown list — notes, Chat answers,
+   Feynman feedback, Review — leaving indented text with no marker at all. */
+.markdown-body ul, .markdown-body ol { padding-left: 1.4em; margin: 0.4em 0; }
+.markdown-body ul { list-style: disc outside; }
+.markdown-body ol { list-style: decimal outside; }
+.markdown-body ul ul { list-style-type: circle; }
+.markdown-body ul ul ul { list-style-type: square; }
+.markdown-body li { margin: 0.2em 0; }
+.markdown-body li::marker { color: hsl(var(--muted-foreground) / 0.7); }
+/* GFM task lists render their own checkbox — a disc alongside it reads as noise. */
+.markdown-body ul.contains-task-list { list-style: none; padding-left: 0.2em; }
+.markdown-body li.task-list-item { list-style: none; }
+.markdown-body code { background: hsl(var(--muted)); padding: 0.15em 0.4em; border-radius: 4px; font-size: 0.85em; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.markdown-body pre { background: hsl(var(--muted)); padding: 0.9em 1em; border-radius: 10px; overflow-x: auto; margin: 0.6em 0; border: 1px solid hsl(var(--border)); }
+.markdown-body pre code { background: none; padding: 0; font-size: 0.85em; }
+.markdown-body h1 { font-size: 1.3em; font-weight: 700; margin: 0.8em 0 0.4em; letter-spacing: -0.01em; }
+.markdown-body h2 { font-size: 1.13em; font-weight: 600; margin: 0.7em 0 0.35em; letter-spacing: -0.005em; }
+.markdown-body h3, .markdown-body h4 { font-size: 1em; font-weight: 600; margin: 0.55em 0 0.3em; }
+.markdown-body blockquote { border-left: 3px solid hsl(var(--primary) / 0.5); padding-left: 0.9em; margin: 0.6em 0; color: hsl(var(--muted-foreground)); font-style: italic; }
+.markdown-body hr { border: none; border-top: 1px solid hsl(var(--border)); margin: 0.85em 0; }
+.markdown-body strong { font-weight: 600; }
+.markdown-body em { font-style: italic; }
+.markdown-body del { text-decoration: line-through; opacity: 0.7; }
+.markdown-body a { color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.markdown-body a:hover { opacity: 0.8; }
+/* Card cross-links ([[term]] "subscripts") — styled link with a tiny trailing arrow. */
+.markdown-body a.card-link { color: hsl(var(--primary)); text-decoration: none; border-bottom: 1px dashed hsl(var(--primary) / 0.5); cursor: pointer; white-space: nowrap; }
+.markdown-body a.card-link:hover { opacity: 1; border-bottom-color: hsl(var(--primary)); }
+.markdown-body span.card-link { color: inherit; }
+.markdown-body .card-link-icon { display: inline-block; width: 0.72em; height: 0.72em; vertical-align: super; margin-left: 0.05em; stroke-width: 2.5; }
+.markdown-body img { max-width: 100%; border-radius: 8px; margin: 0.5em 0; }
+.markdown-body table { border-collapse: collapse; width: 100%; margin: 0.6em 0; font-size: 0.9em; border-radius: 8px; overflow: hidden; }
+.markdown-body th { background: hsl(var(--muted)); font-weight: 600; text-align: left; padding: 0.45em 0.7em; border: 1px solid hsl(var(--border)); }
+.markdown-body td { padding: 0.4em 0.7em; border: 1px solid hsl(var(--border)); }
+.markdown-body tr:nth-child(even) td { background: hsl(var(--muted) / 0.4); }
+.markdown-body input[type="checkbox"] { margin-right: 0.45em; accent-color: hsl(var(--primary)); }
+.markdown-body .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.5em 0; }
+.katex { color: inherit; }
+
+/* Milkdown WYSIWYG note editor */
+.milkdown-note .milkdown { outline: none; }
+.milkdown-note .ProseMirror {
+  outline: none;
+  white-space: pre-wrap;
+  min-height: 80px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: inherit;
+  caret-color: hsl(var(--primary));
+}
+.milkdown-note .ProseMirror > * { margin-top: 0.4em; margin-bottom: 0.4em; }
+.milkdown-note .ProseMirror > *:first-child { margin-top: 0; }
+.milkdown-note .ProseMirror > *:last-child { margin-bottom: 0; }
+.milkdown-note .ProseMirror p { margin: 0.3em 0; }
+.milkdown-note .ProseMirror ul,
+.milkdown-note .ProseMirror ol { padding-left: 1.4em; margin: 0.3em 0; }
+.milkdown-note .ProseMirror li { margin: 0.15em 0; }
+.milkdown-note .ProseMirror code {
+  background: hsl(var(--muted));
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  font-size: 0.85em;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+.milkdown-note .ProseMirror pre {
+  background: hsl(var(--muted));
+  padding: 0.8em 1em;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 0.5em 0;
+  border: 1px solid hsl(var(--border));
+}
+.milkdown-note .ProseMirror pre code { background: none; padding: 0; }
+.milkdown-note .ProseMirror h1 { font-size: 1.2em; font-weight: 700; margin: 0.6em 0 0.3em; }
+.milkdown-note .ProseMirror h2 { font-size: 1.05em; font-weight: 600; margin: 0.55em 0 0.25em; }
+.milkdown-note .ProseMirror h3 { font-size: 1em; font-weight: 600; margin: 0.5em 0 0.2em; }
+.milkdown-note .ProseMirror blockquote {
+  border-left: 3px solid hsl(var(--primary) / 0.5);
+  padding-left: 0.8em;
+  margin: 0.5em 0;
+  color: hsl(var(--muted-foreground));
+  font-style: italic;
+}
+.milkdown-note .ProseMirror hr { border: none; border-top: 1px solid hsl(var(--border)); margin: 0.7em 0; }
+.milkdown-note .ProseMirror strong { font-weight: 600; }
+.milkdown-note .ProseMirror em { font-style: italic; }
+.milkdown-note .ProseMirror a { color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 2px; }
+.milkdown-note .ProseMirror img { max-width: 100%; border-radius: 6px; }
+/* Math nodes */
+.milkdown-note .ProseMirror .math-inline { display: inline; }
+.milkdown-note .ProseMirror .math-block { display: block; text-align: center; margin: 0.6em 0; overflow-x: auto; }
+/* Selected node highlight */
+.milkdown-note .ProseMirror .ProseMirror-selectednode { outline: 2px solid hsl(var(--primary) / 0.5); border-radius: 4px; }
+/* Placeholder for empty editor */
+.milkdown-note .ProseMirror > p:only-child:first-child:empty::before {
+  content: 'Add notes… (Markdown & math supported)';
+  color: hsl(var(--muted-foreground) / 0.4);
+  pointer-events: none;
+  font-style: italic;
+}
+
+/* Friendly keyboard chip */
+kbd {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.72rem; font-weight: 500;
+  padding: 0.1rem 0.4rem; min-width: 1.4rem;
+  background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border));
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  color: hsl(var(--muted-foreground));
+  line-height: 1;
+}
+
+/* Soft pop animation for cards.
+   Fill mode is `backwards`, never `both`: `both` keeps the final keyframe
+   (opacity: 1) applied forever, and an animation's applied values outrank normal
+   declarations — which silently disabled every opacity utility on cards
+   (opacity-60 on unselected cards, opacity-30 while another card is being
+   edited). `backwards` still hides the element before the first frame. */
+@keyframes softPop {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.anim-pop { animation: softPop 200ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
+/* ---------------------------------------------------------------------------
+   Graph view. Scene paths/labels are non-interactive (hit-testing is done with
+   a quadtree against the SVG itself), so all pointer events reach the canvas
+   for pan/zoom/click. Animations here are intentionally CSS-driven so that both
+   `html.eink` and `prefers-reduced-motion` (handled above) disable them with no
+   extra code — e-readers get a calm, static graph automatically.
+--------------------------------------------------------------------------- */
+.mm-graph { cursor: grab; }
+.mm-graph:active { cursor: grabbing; }
+.mm-graph .gv-scene,
+.mm-graph .gv-label,
+.mm-graph .gv-overlay-focus,
+.mm-graph .gv-focus,
+.mm-graph .gv-hover-dot { pointer-events: none; }
+
+.mm-graph .gv-treelink {
+  fill: none;
+  stroke: hsl(var(--muted-foreground) / 0.35);
+  stroke-width: 1;
+}
+.mm-graph .gv-dot { stroke: hsl(var(--background)); stroke-width: 1.5px; }
+.mm-graph .gv-dot-due { fill: #f43f5e; }
+.mm-graph .gv-dot-reviewed { fill: #34d399; }
+.mm-graph .gv-dot-new { fill: hsl(var(--primary)); }
+.mm-graph .gv-root {
+  fill: hsl(var(--primary));
+  stroke: hsl(var(--background));
+  stroke-width: 2.5px;
+}
+/* enter transition when navigating between parent/children (re-rooting). The
+   group is re-keyed per focus path so this replays on each navigation. e-ink and
+   prefers-reduced-motion disable it via the global rules below. */
+.mm-graph .gv-nav-anim {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gvNavEnter 260ms ease-out;
+}
+@keyframes gvNavEnter {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* ring marking a frontier dot whose subtree is collapsed at the current zoom */
+.mm-graph .gv-summary {
+  fill: hsl(var(--muted-foreground) / 0.08);
+  stroke: hsl(var(--muted-foreground) / 0.5);
+  stroke-width: 1.25px;
+}
+
+
+/* cross-links ([[wiki links]]) */
+.mm-graph .gv-cross {
+  fill: none;
+  stroke: #34d399;
+  stroke-width: 1.5px;
+  stroke-dasharray: 7 7;
+  stroke-linecap: round;
+  opacity: 0.85;
+  animation: gvFlow 0.9s linear infinite;
+}
+.mm-graph .gv-cross-static {
+  fill: none;
+  stroke: #34d399;
+  stroke-width: 1px;
+  stroke-dasharray: 4 5;
+  opacity: 0.45;
+}
+.mm-graph .gv-arrow-head { fill: #34d399; }
+@keyframes gvFlow { to { stroke-dashoffset: -14; } }
+
+/* labels */
+.mm-graph .gv-label {
+  fill: hsl(var(--foreground));
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: hsl(var(--background));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.mm-graph .gv-label-focus { font-weight: 700; }
+
+/* focus ring on the currently-navigated node — pulses (disabled on e-ink) */
+.mm-graph .gv-focus {
+  fill: none;
+  stroke: hsl(var(--primary));
+  stroke-width: 2px;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gvPulse 2.2s ease-in-out infinite;
+}
+@keyframes gvPulse {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.35); opacity: 0.4; }
+}
+.mm-graph .gv-hover-dot {
+  fill: none;
+  stroke: hsl(var(--foreground));
+  stroke-width: 2px;
+  opacity: 0.8;
+}
+
+/* G6: honor OS-level reduce-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .anim-pop { animation: none; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Touch / coarse-pointer affordances. Phones and tablets have no hover, so any
+   control that is only revealed on :hover is unreachable there. These media
+   queries reveal those controls and grow primary tap targets to the 44px
+   minimum recommended by Apple/Google — desktop (fine-pointer) behaviour is
+   left completely untouched.
+--------------------------------------------------------------------------- */
+@media (hover: none), (pointer: coarse) {
+  /* Force-reveal controls that are otherwise opacity-0 / hidden until hover. */
+  .touch-show { opacity: 1 !important; }
+  .touch-flex { display: flex !important; }
+  /* Hide hover-swap content (e.g. badges that flip to action buttons) so the
+     revealed actions don't stack on top of it. */
+  .touch-hidden { display: none !important; }
+}
+@media (pointer: coarse) {
+  /* Primary tap targets: enforce a 44px minimum hit area. */
+  .touch-target,
+  .mm-toolbar-actions button,
+  .mm-graph-controls button { min-height: 44px; min-width: 44px; }
+}
+
+/* Keep fixed app chrome and dialogs clear of iOS notches/home indicators.
+   dvh follows the visual viewport when Safari chrome or the keyboard appears. */
+.mm-toolbar {
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.mm-dialog-content {
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem);
+}
+@media (max-width: 639px) {
+  .mm-dialog-content {
+    width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 1rem);
+  }
+}
+
+/* Global visible focus baseline — Tailwind's reset removes outline, this gives a sensible default
+   for elements that don't yet override it. */
+:focus-visible {
+  outline: 2px solid hsl(var(--ring) / 0.7);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ─── Color themes ─────────────────────────────────────────────────────────── */
+
+/* Ocean — calm blue for focused study & research */
+:root[data-color-theme="ocean"] {
+  --background: 210 28% 99%;
+  --primary: 213 68% 52%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 22% 96%;
+  --muted: 210 22% 96%;
+  --muted-foreground: 214 8% 46%;
+  --accent: 210 80% 95%;
+  --accent-foreground: 213 62% 26%;
+  --border: 210 16% 90%;
+  --input: 210 16% 90%;
+  --ring: 213 68% 52%;
+}
+.dark[data-color-theme="ocean"] {
+  --background: 222 22% 8%;
+  --card: 220 18% 13%;
+  --popover: 220 18% 13%;
+  --primary: 213 80% 68%;
+  --primary-foreground: 222 22% 10%;
+  --secondary: 218 14% 18%;
+  --muted: 218 14% 17%;
+  --muted-foreground: 214 10% 62%;
+  --accent: 210 30% 22%;
+  --accent-foreground: 210 80% 88%;
+  --border: 218 12% 22%;
+  --input: 218 12% 22%;
+  --ring: 213 80% 68%;
+}
+.dark[data-color-theme="ocean"] body::before {
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 0%, hsl(213 60% 30% / 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, hsl(200 60% 25% / 0.15), transparent 60%);
+}
+
+/* Forest — natural green for sustained focus */
+:root[data-color-theme="forest"] {
+  --background: 140 18% 98%;
+  --primary: 142 56% 42%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 140 16% 95%;
+  --muted: 140 16% 95%;
+  --muted-foreground: 145 6% 46%;
+  --accent: 140 60% 94%;
+  --accent-foreground: 142 52% 20%;
+  --border: 140 12% 89%;
+  --input: 140 12% 89%;
+  --ring: 142 56% 42%;
+}
+.dark[data-color-theme="forest"] {
+  --background: 150 18% 7%;
+  --card: 150 16% 13%;
+  --popover: 150 16% 13%;
+  --primary: 142 62% 58%;
+  --primary-foreground: 150 18% 8%;
+  --secondary: 148 12% 18%;
+  --muted: 148 12% 17%;
+  --muted-foreground: 145 8% 62%;
+  --accent: 142 24% 20%;
+  --accent-foreground: 142 62% 85%;
+  --border: 148 12% 22%;
+  --input: 148 12% 22%;
+  --ring: 142 62% 58%;
+}
+.dark[data-color-theme="forest"] body::before {
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 0%, hsl(142 50% 20% / 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, hsl(160 50% 20% / 0.15), transparent 60%);
+}
+
+/* Sunset — warm amber for creative design work */
+:root[data-color-theme="sunset"] {
+  --background: 36 28% 99%;
+  --primary: 32 88% 50%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 36 20% 95%;
+  --muted: 36 20% 95%;
+  --muted-foreground: 35 8% 46%;
+  --accent: 34 90% 94%;
+  --accent-foreground: 30 72% 22%;
+  --border: 36 14% 89%;
+  --input: 36 14% 89%;
+  --ring: 32 88% 50%;
+}
+.dark[data-color-theme="sunset"] {
+  --background: 28 18% 8%;
+  --card: 28 16% 13%;
+  --popover: 28 16% 13%;
+  --primary: 35 82% 62%;
+  --primary-foreground: 28 18% 8%;
+  --secondary: 30 12% 18%;
+  --muted: 30 12% 17%;
+  --muted-foreground: 35 8% 62%;
+  --accent: 32 36% 22%;
+  --accent-foreground: 35 82% 85%;
+  --border: 30 12% 22%;
+  --input: 30 12% 22%;
+  --ring: 35 82% 62%;
+}
+.dark[data-color-theme="sunset"] body::before {
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 0%, hsl(32 60% 28% / 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, hsl(15 55% 25% / 0.15), transparent 60%);
+}
+
+/* Rose — soft pink for elegant creative work */
+:root[data-color-theme="rose"] {
+  --background: 340 20% 99%;
+  --primary: 340 68% 54%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 340 18% 96%;
+  --muted: 340 18% 96%;
+  --muted-foreground: 340 6% 46%;
+  --accent: 340 70% 95%;
+  --accent-foreground: 340 55% 26%;
+  --border: 340 12% 90%;
+  --input: 340 12% 90%;
+  --ring: 340 68% 54%;
+}
+.dark[data-color-theme="rose"] {
+  --background: 330 16% 8%;
+  --card: 330 14% 13%;
+  --popover: 330 14% 13%;
+  --primary: 340 72% 70%;
+  --primary-foreground: 330 16% 8%;
+  --secondary: 335 12% 18%;
+  --muted: 335 12% 17%;
+  --muted-foreground: 340 8% 62%;
+  --accent: 340 26% 22%;
+  --accent-foreground: 340 72% 87%;
+  --border: 335 12% 22%;
+  --input: 335 12% 22%;
+  --ring: 340 72% 70%;
+}
+.dark[data-color-theme="rose"] body::before {
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 0%, hsl(340 55% 28% / 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, hsl(310 50% 25% / 0.15), transparent 60%);
+}
+
+/* ─── Font themes ───────────────────────────────────────────────────────────── */
+
+:root {
+  --font-body: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+[data-font-theme="serif"] {
+  --font-body: 'Lora', Georgia, ui-serif, serif;
+  line-height: 1.6;
+}
+[data-font-theme="mono"] {
+  --font-body: 'JetBrains Mono', 'Courier New', ui-monospace, monospace;
+}
+[data-font-theme="rounded"] {
+  --font-body: 'Nunito', 'Trebuchet MS', ui-rounded, sans-serif;
+}
+
+/* ─── E-ink mode ─────────────────────────────────────────────────────────────
+   High-contrast monochrome + no motion, for e-paper / low-refresh displays.
+   Overrides whatever color/dark theme is active with a paper-like B/W palette,
+   then desaturates anything color-driven (hardcoded accent utilities, images,
+   gradients) and removes animations/shadows that ghost and flicker on e-ink. */
+/* `[data-color-theme]` (always present) lifts specificity above the per-theme
+   palette rules (e.g. `.dark[data-color-theme="ocean"]`) so e-ink always wins. */
+html.eink,
+html.eink[data-color-theme] {
+  /* E-ink forces a white palette even when `.dark` is still on the element, so
+     native widgets must be told to stay light or they'd paint dark-on-white. */
+  color-scheme: light;
+  --background: 0 0% 100%;
+  --foreground: 0 0% 0%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 0%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 0%;
+  --primary: 0 0% 0%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 90%;
+  --secondary-foreground: 0 0% 0%;
+  --muted: 0 0% 93%;
+  --muted-foreground: 0 0% 25%;
+  --accent: 0 0% 85%;
+  --accent-foreground: 0 0% 0%;
+  --destructive: 0 0% 0%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 55%;
+  --input: 0 0% 55%;
+  --ring: 0 0% 0%;
+}
+
+/* Strip remaining color (accent utility classes, images) and bump contrast. */
+html.eink { filter: grayscale(1) contrast(1.05); }
+
+/* Kill the ambient gradient — pure white field reads best on e-paper. */
+html.eink body::before { display: none !important; }
+
+/* No motion, no soft shadows — both ghost/smear on slow-refresh panels. */
+html.eink *,
+html.eink *::before,
+html.eink *::after {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  scroll-behavior: auto !important;
+  caret-color: hsl(var(--foreground)) !important;
+}
