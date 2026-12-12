@@ -44,7 +44,7 @@
     "@milkdown/preset-commonmark": "^7.21.1",
     "@milkdown/react": "^7.21.1",
     "@milkdown/utils": "^7.25.0",
-    "@playwright/test": "^1.60.0",
+    "@playwright/test": "1.60.0",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-label": "^2.1.8",
     "@radix-ui/react-scroll-area": "^1.2.10",
