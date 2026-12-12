@@ -8,7 +8,7 @@ on:
 jobs:
   check:
     name: Quality checks, tests and coverage
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.60 has no browsers for 26.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,7 +33,7 @@ jobs:
 
   e2e:
     name: Browser tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.60 has no browsers for 26.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,7 +54,7 @@ jobs:
   package:
     name: Package the extension
     needs: [check, e2e]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.60 has no browsers for 26.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
