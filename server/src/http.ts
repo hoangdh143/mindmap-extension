@@ -275,7 +275,16 @@ export async function startAppServer(
         resolve()
       })
     })
-    return { url, shared: false, close: () => new Promise((r) => server.close(() => r())) }
+    return {
+      url,
+      shared: false,
+      close: () =>
+        new Promise((r) => {
+          server.close(() => r())
+          // Drop idle keep-alive connections from open tabs, or close() waits on them.
+          server.closeAllConnections()
+        }),
+    }
   } catch (e) {
     if (!(e instanceof Error) || !('code' in e) || e.code !== 'EADDRINUSE') throw e
     const ping = await fetch(`${url}${API}/ping`, { headers: { 'X-MindMap-Local': '1' } })

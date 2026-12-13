@@ -4,7 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { createAppControl } from './appControl.js'
+import type { AppServer } from './http.js'
 import { createMcpServer } from './mcp.js'
+import { createSettingsControl } from './settings.js'
 import { MapStore } from './store.js'
 import { createNode, findNode, type MapNode } from './tree.js'
 
@@ -13,16 +16,30 @@ let dir: string
 let store: MapStore
 let client: Client
 let launch: ReturnType<typeof vi.fn<(url: string) => Promise<void>>>
-let ensureApp: ReturnType<typeof vi.fn<() => Promise<{ url: string }>>>
+let openApp: ReturnType<typeof vi.fn<() => Promise<AppServer>>>
+let closeApp: ReturnType<typeof vi.fn<() => Promise<void>>>
+let settingsFile: string
 
 beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mindmap-mcp-'))
   store = new MapStore(dir)
   launch = vi.fn<(url: string) => Promise<void>>(() => Promise.resolve())
-  ensureApp = vi.fn<() => Promise<{ url: string }>>(() =>
-    Promise.resolve({ url: 'http://127.0.0.1:1234' })
+  closeApp = vi.fn<() => Promise<void>>(() => Promise.resolve())
+  const url = () => `http://127.0.0.1:${settings.current().appPort.value}`
+  openApp = vi.fn<() => Promise<AppServer>>(() =>
+    Promise.resolve({ url: url(), shared: false, close: closeApp })
   )
-  const server = createMcpServer({ store, version: '9.9.9', ensureApp, launch })
+  const app = createAppControl(url, openApp)
+  settingsFile = path.join(`${dir}-settings`, 'settings.json')
+  const settings = createSettingsControl({
+    file: settingsFile,
+    env: {},
+    saved: { mapsFolder: dir, appPort: 1234 },
+    store,
+    app,
+    home: dir,
+  })
+  const server = createMcpServer({ store, version: '9.9.9', app, settings, launch })
   const [a, b] = InMemoryTransport.createLinkedPair()
   client = new Client({ name: 'test', version: '1' })
   await Promise.all([server.connect(a), client.connect(b)])
@@ -31,6 +48,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await client.close()
   await fs.rm(dir, { recursive: true, force: true })
+  await fs.rm(`${dir}-settings`, { recursive: true, force: true })
 })
 
 /** Call a tool; returns its text and whether it reported an error. */
@@ -82,7 +100,7 @@ describe('server metadata', () => {
     expect(client.getInstructions()).toContain(dir)
   })
 
-  it('offers the twelve tools with read-only hints where they apply', async () => {
+  it('offers the sixteen tools with read-only hints where they apply', async () => {
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
@@ -92,11 +110,15 @@ describe('server metadata', () => {
         'get_node',
         'list_due_reviews',
         'list_mindmaps',
+        'mindmap_app_status',
+        'mindmap_settings',
         'move_node',
         'open_mindmap_app',
         'read_mindmap',
         'record_review',
         'search_mindmaps',
+        'start_mindmap_app',
+        'stop_mindmap_app',
         'update_node',
       ].sort()
     )
@@ -106,6 +128,7 @@ describe('server metadata', () => {
         'get_node',
         'list_due_reviews',
         'list_mindmaps',
+        'mindmap_app_status',
         'open_mindmap_app',
         'read_mindmap',
         'search_mindmaps',
@@ -461,7 +484,112 @@ describe('open_mindmap_app', () => {
       text: 'Could not open the browser (open): ENOENT',
     })
 
-    ensureApp.mockRejectedValueOnce('port trouble')
+    await ok('stop_mindmap_app')
+    openApp.mockRejectedValueOnce('port trouble')
     expect(await call('open_mindmap_app')).toEqual({ isError: true, text: 'port trouble' })
+  })
+})
+
+describe('turning the app on and off', () => {
+  it('starts, reports and stops the app', async () => {
+    expect(await ok('mindmap_app_status')).toBe(
+      'The MindMap app is off. Its address when on: http://127.0.0.1:1234.'
+    )
+    expect(await ok('start_mindmap_app')).toBe(
+      'Turned the MindMap app on at http://127.0.0.1:1234.'
+    )
+    expect(await ok('start_mindmap_app')).toBe(
+      'The MindMap app was already on at http://127.0.0.1:1234.'
+    )
+    expect(openApp).toHaveBeenCalledTimes(1)
+    expect(await ok('mindmap_app_status')).toBe('The MindMap app is on at http://127.0.0.1:1234.')
+
+    expect(await ok('stop_mindmap_app')).toBe(
+      'Turned the MindMap app off (it was at http://127.0.0.1:1234).'
+    )
+    expect(closeApp).toHaveBeenCalledTimes(1)
+    expect(await ok('stop_mindmap_app')).toBe('The MindMap app was already off.')
+
+    // Opening the app turns it back on.
+    await ok('open_mindmap_app')
+    expect(openApp).toHaveBeenCalledTimes(2)
+    expect(await ok('mindmap_app_status')).toBe('The MindMap app is on at http://127.0.0.1:1234.')
+  })
+
+  it('reports a failed start, and an app served by another copy', async () => {
+    openApp.mockRejectedValueOnce(new Error('Port 1234 is in use by another program.'))
+    expect(await call('start_mindmap_app')).toEqual({
+      isError: true,
+      text: 'Port 1234 is in use by another program.',
+    })
+    expect(await ok('mindmap_app_status')).toBe(
+      'The MindMap app is off. The last start failed: Port 1234 is in use by another program. Its address when on: http://127.0.0.1:1234.'
+    )
+
+    openApp.mockResolvedValueOnce({ url: 'http://127.0.0.1:1234', shared: true, close: closeApp })
+    expect(await ok('start_mindmap_app')).toBe(
+      'The MindMap app is on at http://127.0.0.1:1234, served by another running copy.'
+    )
+    expect(await ok('mindmap_app_status')).toBe(
+      'The MindMap app is on at http://127.0.0.1:1234, served by another running copy.'
+    )
+    expect(await ok('stop_mindmap_app')).toMatch(/another running copy of MindMap serves it/)
+  })
+})
+
+describe('mindmap_settings', () => {
+  const saved = async () => JSON.parse(await fs.readFile(settingsFile, 'utf8')) as unknown
+
+  it('shows the settings and where each comes from', async () => {
+    const text = await ok('mindmap_settings')
+    expect(text).toContain(`MindMap settings (saved in ${settingsFile}):`)
+    expect(text).toContain(`- Maps folder: ${dir} (set with mindmap_settings)`)
+    expect(text).toContain('- App port: 1234 (set with mindmap_settings)')
+    expect(text).toContain('- Start the app automatically: on (default)')
+  })
+
+  it('switches the maps folder at once, creating it', async () => {
+    await seed()
+    const other = path.join(dir, 'nested', 'Other Maps')
+    const text = await ok('mindmap_settings', { maps_folder: other })
+    expect(text).toContain(`Maps folder: ${other}. The app and the tools use it now.`)
+    expect(store.dir).toBe(other)
+    expect((await fs.stat(other)).isDirectory()).toBe(true)
+    expect(await ok('list_mindmaps')).not.toContain('Bio.json')
+    expect(await saved()).toEqual({ mapsFolder: other, appPort: 1234 })
+
+    // "" goes back to the default, under the home folder.
+    await ok('mindmap_settings', { maps_folder: '' })
+    expect(store.dir).toBe(path.join(dir, 'Documents', 'MindMaps'))
+    expect(await saved()).toEqual({ appPort: 1234 })
+  })
+
+  it('refuses a relative folder and keeps the old one', async () => {
+    const r = await call('mindmap_settings', { maps_folder: 'maps' })
+    expect(r.isError).toBe(true)
+    expect(r.text).toMatch(/full path/)
+    expect(store.dir).toBe(dir)
+  })
+
+  it('moves a running app to a new port, and saves auto-start', async () => {
+    await ok('start_mindmap_app')
+    const text = await ok('mindmap_settings', { app_port: 2345, app_autostart: false })
+    expect(text).toContain(
+      'App port: 2345. The app moved to http://127.0.0.1:2345; reopen it there.'
+    )
+    expect(text).toContain('Start the app automatically: off.')
+    expect(closeApp).toHaveBeenCalledTimes(1)
+    expect(await ok('mindmap_app_status')).toBe('The MindMap app is on at http://127.0.0.1:2345.')
+    expect(await saved()).toEqual({ mapsFolder: dir, appPort: 2345, appAutostart: false })
+  })
+
+  it('only saves a port while the app is off', async () => {
+    const text = await ok('mindmap_settings', { app_port: 2345 })
+    expect(text).toContain('App port: 2345. The app uses it the next time it is turned on.')
+    expect(openApp).not.toHaveBeenCalled()
+  })
+
+  it('rejects ports outside 1024-65535', async () => {
+    expect((await call('mindmap_settings', { app_port: 80 })).isError).toBe(true)
   })
 })

@@ -17,7 +17,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   process.env['MINDMAP_E2E_DIR'] = dir
   // stdin stays open: the MCP server exits when its stdio closes.
   const server = spawn(process.execPath, [entry], {
-    env: { ...process.env, MINDMAP_DIR: dir, MINDMAP_PORT: String(PORT) },
+    env: {
+      ...process.env,
+      MINDMAP_DIR: dir,
+      MINDMAP_PORT: String(PORT),
+      // Keep the user's own MindMap settings out of the test.
+      MINDMAP_SETTINGS: path.join(dir, '.settings.json'),
+    },
     stdio: ['pipe', 'ignore', 'pipe'],
   })
   await new Promise<void>((resolve, reject) => {

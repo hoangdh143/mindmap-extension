@@ -1,7 +1,7 @@
 {
   "name": "mindmap-extension",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.2",
   "type": "module",
   "description": "MindMap as a Claude Desktop extension: a local mind-map app plus MCP tools. Maps stay in a folder on your computer.",
   "scripts": {
@@ -23,7 +23,8 @@
     "build": "npm run build:app && npm run build:server",
     "validate": "mcpb validate extension/manifest.json",
     "pack": "npm run check && npm run build && playwright test && mcpb pack extension mindmap.mcpb",
-    "prepare": "simple-git-hooks"
+    "prepare": "simple-git-hooks",
+    "pack:plugin": "npm run build && node scripts/build-plugin.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

@@ -6,6 +6,7 @@ node_modules
 extension/app/
 extension/server/
 *.mcpb
+dist/
 .claude/
 # Test output
 coverage/

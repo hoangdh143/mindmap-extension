@@ -8,59 +8,62 @@
  *     app's spaced-repetition review;
  *   - a web server on 127.0.0.1:MINDMAP_PORT serving the bundled MindMap app,
  *     which reads and saves the same folder, so both sides see each other's
- *     changes.
+ *     changes. It starts with the server unless auto-start is off, and the
+ *     tools can turn it on and off.
+ *
+ * Folder, port and auto-start come from the extension's settings or MindMap's
+ * settings file (settings.ts), which the mindmap_settings tool changes.
  */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import os from 'node:os'
 import path from 'node:path'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { type AppServer, startAppServer } from './http.js'
+import { startAppServer } from './http.js'
+import { createAppControl } from './appControl.js'
+import { createSettingsControl, loadSettings, resolveSettings, settingsFile } from './settings.js'
 import { MapStore } from './store.js'
 import { createMcpServer } from './mcp.js'
 
-const VERSION = '0.3.0'
+const VERSION = '0.4.2'
 
-function resolveDir(): string {
-  const raw = process.env['MINDMAP_DIR']?.trim()
-  // An unfilled ${user_config...} placeholder means the user left the setting empty.
-  if (!raw || raw.startsWith('${')) return path.join(os.homedir(), 'Documents', 'MindMaps')
-  return path.resolve(raw.replace(/^~(?=$|[\\/])/, os.homedir()))
-}
-
-const store = new MapStore(resolveDir())
-
-const DEFAULT_PORT = 47123
-
-function resolvePort(): number {
-  const raw = process.env['MINDMAP_PORT']?.trim()
-  const port = !raw || raw.startsWith('${') ? DEFAULT_PORT : Number(raw)
-  return Number.isInteger(port) && port >= 1024 && port <= 65535 ? port : DEFAULT_PORT
-}
+// The extension's settings arrive as MINDMAP_* variables; anything they leave
+// out comes from MindMap's settings file (see settings.ts), then the defaults.
+const SETTINGS_FILE = settingsFile()
+const saved = await loadSettings(SETTINGS_FILE).catch((e: unknown) => {
+  console.error('[mindmap] ignoring the settings file:', e instanceof Error ? e.message : e)
+  return {}
+})
+const initial = resolveSettings(process.env, saved)
+const store = new MapStore(initial.mapsFolder.value)
 
 // The built app sits next to the server: <bundle>/app beside <bundle>/server/index.js.
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'app')
 
-let appServer: AppServer | null = null
-let appServerError: string | null = null
-
-async function ensureAppServer(): Promise<AppServer> {
-  if (appServer) return appServer
+function requireAppFiles(): void {
   if (!existsSync(path.join(APP_DIR, 'index.html'))) {
     throw new Error(
-      'The MindMap app is missing from this extension. Reinstall it from a full build (npm run pack).'
+      'The MindMap app is missing from this install. Reinstall it from a full build (npm run pack or npm run pack:plugin).'
     )
   }
-  try {
-    appServer = await startAppServer(store, APP_DIR, resolvePort())
-    appServerError = null
-    return appServer
-  } catch (e) {
-    appServerError = e instanceof Error ? e.message : String(e)
-    throw new Error(appServerError, { cause: e })
-  }
 }
+
+// The port is read on every start, so a port change applies when the app restarts.
+const port = () => settings.current().appPort.value
+const app = createAppControl(
+  () => `http://127.0.0.1:${port()}`,
+  async () => {
+    requireAppFiles()
+    return startAppServer(store, APP_DIR, port())
+  }
+)
+const settings = createSettingsControl({
+  file: SETTINGS_FILE,
+  env: process.env,
+  saved,
+  store,
+  app,
+})
 
 /** Open a URL in the default browser. */
 function launch(url: string): Promise<void> {
@@ -82,17 +85,23 @@ function launch(url: string): Promise<void> {
   })
 }
 
-const server = createMcpServer({ store, version: VERSION, ensureApp: ensureAppServer, launch })
+const server = createMcpServer({ store, version: VERSION, app, settings, launch })
 
 await store.ensureDir().catch((e: unknown) => {
   console.error('[mindmap] could not create the maps folder:', e)
 })
 await server.connect(new StdioServerTransport())
 console.error(`mindmap MCP server ${VERSION} ready; maps folder: ${store.dir}`)
-// Serve the app for as long as Claude Desktop runs the extension, so an open
-// tab or a bookmark keeps working. A failure here only affects the app.
-ensureAppServer().then(
-  (app) =>
-    console.error(`MindMap app at ${app.url}${app.shared ? ' (served by another instance)' : ''}`),
-  () => console.error(`MindMap app not started: ${appServerError}`)
-)
+// Unless turned off in the settings, serve the app for as long as Claude runs
+// the server, so an open tab or a bookmark keeps working. A failure here only
+// affects the app; the tools can turn it on or off later.
+if (initial.appAutostart.value) {
+  app.start().then(
+    (a) =>
+      console.error(`MindMap app at ${a.url}${a.shared ? ' (served by another instance)' : ''}`),
+    (e: unknown) =>
+      console.error(`MindMap app not started: ${e instanceof Error ? e.message : String(e)}`)
+  )
+} else {
+  console.error('MindMap app is off until a tool turns it on (auto-start is off).')
+}

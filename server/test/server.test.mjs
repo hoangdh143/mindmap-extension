@@ -105,6 +105,8 @@ before(async () => {
         ...process.env,
         MINDMAP_DIR: dir,
         MINDMAP_PORT: String(PORT),
+        // Keep the user's own MindMap settings out of the test.
+        MINDMAP_SETTINGS: path.join(binDir, 'settings.json'),
         PATH: `${binDir}:${process.env.PATH}`,
       },
       stderr: 'ignore',
@@ -138,11 +140,15 @@ test('lists every tool', async () => {
     'get_node',
     'list_due_reviews',
     'list_mindmaps',
+    'mindmap_app_status',
+    'mindmap_settings',
     'move_node',
     'open_mindmap_app',
     'read_mindmap',
     'record_review',
     'search_mindmaps',
+    'start_mindmap_app',
+    'stop_mindmap_app',
     'update_node',
   ])
 })
@@ -459,4 +465,26 @@ test('open_mindmap_app opens the list or one map', async () => {
     if (log.length < 2) await new Promise((r) => setTimeout(r, 50))
   }
   assert.deepEqual(log.sort(), [`${BASE}/dashboard?id=root&card=cells`, `${BASE}/maps`])
+})
+
+test('the tools turn the app off and on again', async () => {
+  await waitForApp()
+  assert.match((await call('mindmap_app_status')).text, /is on at/)
+  assert.match((await call('stop_mindmap_app')).text, /Turned the MindMap app off/)
+  await assert.rejects(fetch(`${BASE}/api/local/ping`, { headers: H }))
+  assert.match((await call('mindmap_app_status')).text, /is off/)
+  assert.match((await call('start_mindmap_app')).text, /Turned the MindMap app on/)
+  await waitForApp()
+})
+
+test('mindmap_settings shows and saves settings in its own file', async () => {
+  const shown = (await call('mindmap_settings')).text
+  assert.match(shown, /Maps folder: .* \(from the extension's settings in Claude Desktop\)/)
+  assert.match(shown, /Start the app automatically: on \(default\)/)
+  assert.match(
+    (await call('mindmap_settings', { app_autostart: false })).text,
+    /automatically: off/
+  )
+  const saved = JSON.parse(await readFile(path.join(binDir, 'settings.json'), 'utf8'))
+  assert.deepEqual(saved, { appAutostart: false })
 })

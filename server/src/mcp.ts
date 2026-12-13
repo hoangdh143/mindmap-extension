@@ -6,6 +6,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
+import type { AppControl } from './appControl.js'
+import { type SettingsControl, describeSettings } from './settings.js'
 import { MapStore } from './store.js'
 import { searchMaps } from './search.js'
 import {
@@ -25,8 +27,10 @@ import {
 export interface McpDeps {
   store: MapStore
   version: string
-  /** Start (or reuse) the web app server; resolves to its base URL. */
-  ensureApp: () => Promise<{ url: string }>
+  /** Turns the bundled web app on and off. */
+  app: AppControl
+  /** Reads and changes the folder, port and auto-start settings. */
+  settings: SettingsControl
   /** Open a URL in the user's browser. */
   launch: (url: string) => Promise<void>
 }
@@ -78,7 +82,7 @@ const fileArg = z
 const nodeIdArg = z.string().describe('Node id, from read_mindmap or search_mindmaps.')
 
 /** The MindMap MCP server, not yet connected to a transport. */
-export function createMcpServer({ store, version, ensureApp, launch }: McpDeps): McpServer {
+export function createMcpServer({ store, version, app, settings, launch }: McpDeps): McpServer {
   const server = new McpServer(
     { name: 'mindmap', version },
     {
@@ -476,7 +480,7 @@ export function createMcpServer({ store, version, ensureApp, launch }: McpDeps):
     {
       title: 'Open the MindMap app',
       description:
-        'Open the MindMap app in the default browser. It runs on this computer, served by this extension, and works on the same folder: edits there and edits made with these tools show up on both sides. Give file to open that map; leave it out for the list of maps.',
+        'Open the MindMap web app in the default browser, turning it on first if it is off. It runs on this computer, served by this extension, and works on the same folder: edits there and edits made with these tools show up on both sides. Give file to open that map; leave it out for the list of maps.',
       inputSchema: {
         file: fileArg.optional().describe('A map to open. Default: the list of all maps.'),
         node_id: z.string().optional().describe('With file: open the map with this card selected.'),
@@ -485,17 +489,120 @@ export function createMcpServer({ store, version, ensureApp, launch }: McpDeps):
     },
     ({ file, node_id }) =>
       run(async () => {
-        const app = await ensureApp()
-        let url = `${app.url}/maps`
+        const { url: base } = await app.start()
+        let url = `${base}/maps`
         if (file) {
           const map = await store.load(file)
           if (node_id) requireNode(map.root, node_id)
           const params = new URLSearchParams({ id: map.root.id })
           if (node_id && node_id !== map.root.id) params.set('card', node_id)
-          url = `${app.url}/dashboard?${params.toString()}`
+          url = `${base}/dashboard?${params.toString()}`
         }
         await launch(url)
         return `Opened ${file ? `"${file}"` : 'the list of maps'} in the MindMap app: ${url}`
+      })
+  )
+
+  server.registerTool(
+    'start_mindmap_app',
+    {
+      title: 'Turn the MindMap app on',
+      description:
+        'Turn on the MindMap web app bundled with this extension, so it can be opened in a browser at its local address. Does nothing if it is already on. Use open_mindmap_app to also open it.',
+      inputSchema: {},
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    () =>
+      run(async () => {
+        const was = app.status().state
+        const { url, shared } = await app.start()
+        if (shared) return `The MindMap app is on at ${url}, served by another running copy.`
+        return was === 'on'
+          ? `The MindMap app was already on at ${url}.`
+          : `Turned the MindMap app on at ${url}.`
+      })
+  )
+
+  server.registerTool(
+    'stop_mindmap_app',
+    {
+      title: 'Turn the MindMap app off',
+      description:
+        'Turn off the MindMap web app bundled with this extension. Open browser tabs stop working until it is turned on again; the maps and these tools are not affected.',
+      inputSchema: {},
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    () =>
+      run(async () => {
+        const { url } = app.status()
+        switch (await app.stop()) {
+          case 'on':
+            return `Turned the MindMap app off (it was at ${url}).`
+          case 'shared':
+            return `This copy no longer uses the app at ${url}, but another running copy of MindMap serves it and keeps it on. Turn it off there, or close that copy.`
+          case 'off':
+            return 'The MindMap app was already off.'
+        }
+      })
+  )
+
+  server.registerTool(
+    'mindmap_app_status',
+    {
+      title: 'MindMap app status',
+      description: 'Say whether the MindMap web app is on, and its local address.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      run(() => {
+        const { state, url, error } = app.status()
+        if (state === 'on') return Promise.resolve(`The MindMap app is on at ${url}.`)
+        if (state === 'shared')
+          return Promise.resolve(`The MindMap app is on at ${url}, served by another running copy.`)
+        return Promise.resolve(
+          `The MindMap app is off.${error ? ` The last start failed: ${error}` : ''} Its address when on: ${url}.`
+        )
+      })
+  )
+
+  server.registerTool(
+    'mindmap_settings',
+    {
+      title: 'MindMap settings',
+      description:
+        "Show MindMap's settings (maps folder, app port, whether the app starts automatically), or change them by giving new values. Changes are saved and apply at once: a new folder is used right away by the tools and the app, and a new port restarts a running app there. Values set in the MindMap extension's settings in Claude Desktop take precedence and cannot be changed here.",
+      inputSchema: {
+        maps_folder: z
+          .string()
+          .optional()
+          .describe(
+            'Full path of the folder holding the maps, e.g. C:\\Users\\me\\Documents\\Maps or ~/Maps. Created if missing. "" goes back to the default (Documents/MindMaps in the home folder).'
+          ),
+        app_port: z
+          .number()
+          .int()
+          .min(1024)
+          .max(65535)
+          .optional()
+          .describe(
+            "Port of the MindMap app on this computer. The app's own settings (theme, font) are stored per port."
+          ),
+        app_autostart: z
+          .boolean()
+          .optional()
+          .describe('Turn the app on whenever Claude starts MindMap.'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    (change) =>
+      run(async () => {
+        const changed = [change.maps_folder, change.app_port, change.app_autostart].some(
+          (v) => v !== undefined
+        )
+        const lines = changed ? await settings.update(change) : []
+        const summary = describeSettings(settings.current(), settings.file)
+        return lines.length ? `${lines.join('\n')}\n\n${summary}` : summary
       })
   )
   return server

@@ -308,6 +308,17 @@ describe('startAppServer', () => {
     await app.close()
   })
 
+  it('closes at once even while a browser keeps a connection open', async () => {
+    const p = await freePort()
+    const app = await startAppServer(store, appDir, p)
+    // fetch keeps the connection alive after the response, as a browser tab does.
+    expect((await fetch(`http://127.0.0.1:${p}/`)).status).toBe(200)
+    const t = Date.now()
+    await app.close()
+    expect(Date.now() - t).toBeLessThan(1000)
+    await expect(fetch(`http://127.0.0.1:${p}/`)).rejects.toThrow()
+  })
+
   it('shares a port already served by another copy of the app', async () => {
     const app = await startAppServer(store, appDir, port)
     expect(app).toMatchObject({ url: `http://127.0.0.1:${port}`, shared: true })

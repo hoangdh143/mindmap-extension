@@ -22,11 +22,38 @@ npm run pack        # builds the app and the server, writes mindmap.mcpb
 Double-click `mindmap.mcpb`, or drag it into Claude Desktop → Settings →
 Extensions. Choose the **Mind maps folder** (default `~/Documents/MindMaps`).
 
+### As a Claude plugin
+
+```bash
+npm run pack:plugin # builds, then writes dist/plugin (a marketplace) and dist/mindmap-plugin.zip
+```
+
+Upload `dist/mindmap-plugin.zip`, or run
+`/plugin marketplace add ./dist/plugin` and `/plugin install mindmap@mindmap-local`.
+The plugin has the same tools, needs `node` on your PATH, and adds
+the commands `/mindmap:map-topic`, `/mindmap:quiz-me`, `/mindmap:open-app`,
+`/mindmap:app-on`, `/mindmap:app-off` and `/mindmap:settings`. Install either the extension or the
+plugin, not both.
+
+The plugin starts with `~/Documents/MindMaps`, port 47123 and the app on. To
+change them, ask Claude ("use D:\Maps as my mind maps folder") or run
+`/mindmap:settings`. The **mindmap_settings** tool saves them in MindMap's own
+settings file (`%APPDATA%\MindMap\settings.json` on Windows,
+`~/Library/Application Support/MindMap/settings.json` on macOS,
+`~/.config/mindmap/settings.json` on Linux), and a new folder or port applies at
+once. The plugin has no Claude plugin settings, because Claude Desktop does not
+start a plugin server whose plugin settings have never been saved.
+
 ## Using it
 
 Ask Claude to "open my mind maps", or call **open_mindmap_app**. The app opens
 in your browser at `http://127.0.0.1:47123`. It lists every map in the folder,
 and **New map** creates a file there.
+
+The app is on whenever Claude runs the extension. Ask Claude to "turn the
+mindmap app off" (or "on") to stop or start it, or "is the mindmap app on?" to
+check. Opening the app turns it on if it is off. To keep it off until you ask
+for it, switch off **Start the app automatically** in the settings.
 
 - Edits in the app are saved to the folder within a second.
 - Claude's edits show up in an open map within a few seconds.
@@ -62,20 +89,24 @@ settings.
 
 ## Tools
 
-| Tool               | What it does                                                                        |
-| ------------------ | ----------------------------------------------------------------------------------- |
-| `open_mindmap_app` | Opens the app at the list of maps, or at one map and card                           |
-| `list_mindmaps`    | Lists the maps in the folder                                                        |
-| `read_mindmap`     | Shows a map or branch as an outline with card ids                                   |
-| `get_node`         | Shows one card in full (note, tags, Feynman explanation, attachments, review state) |
-| `search_mindmaps`  | Searches titles, notes and tags (`#tag` matches tags only)                          |
-| `create_mindmap`   | Creates a map from nested cards or a Markdown outline                               |
-| `add_nodes`        | Adds cards under a parent                                                           |
-| `update_node`      | Changes title, note (replace or append), tags or Feynman explanation                |
-| `delete_node`      | Deletes a card and everything below it                                              |
-| `move_node`        | Moves a card to another parent or position                                          |
-| `list_due_reviews` | Lists cards due for spaced-repetition review                                        |
-| `record_review`    | Records a 0–5 recall grade on the app's SM-2 schedule                               |
+| Tool                 | What it does                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `open_mindmap_app`   | Opens the app at the list of maps, or at one map and card; turns the app on if off                      |
+| `start_mindmap_app`  | Turns the app on                                                                                        |
+| `stop_mindmap_app`   | Turns the app off (maps and tools keep working)                                                         |
+| `mindmap_app_status` | Says whether the app is on, and its address                                                             |
+| `mindmap_settings`   | Shows or changes the maps folder, app port and auto-start; the extension's own settings take precedence |
+| `list_mindmaps`      | Lists the maps in the folder                                                                            |
+| `read_mindmap`       | Shows a map or branch as an outline with card ids                                                       |
+| `get_node`           | Shows one card in full (note, tags, Feynman explanation, attachments, review state)                     |
+| `search_mindmaps`    | Searches titles, notes and tags (`#tag` matches tags only)                                              |
+| `create_mindmap`     | Creates a map from nested cards or a Markdown outline                                                   |
+| `add_nodes`          | Adds cards under a parent                                                                               |
+| `update_node`        | Changes title, note (replace or append), tags or Feynman explanation                                    |
+| `delete_node`        | Deletes a card and everything below it                                                                  |
+| `move_node`          | Moves a card to another parent or position                                                              |
+| `list_due_reviews`   | Lists cards due for spaced-repetition review                                                            |
+| `record_review`      | Records a 0–5 recall grade on the app's SM-2 schedule                                                   |
 
 Two prompts come with it: **quiz_me** (review the due cards) and **map_topic**
 (build a new map about a topic).

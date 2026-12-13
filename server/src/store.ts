@@ -54,7 +54,18 @@ export class MapStore {
   >()
   private locks = new Map<string, Promise<unknown>>()
 
-  constructor(readonly dir: string) {}
+  constructor(private folder: string) {}
+
+  /** The maps folder. */
+  get dir(): string {
+    return this.folder
+  }
+
+  /** Switch to another maps folder. Edits already under way finish in the old one. */
+  setDir(dir: string): void {
+    this.folder = dir
+    this.summaries.clear()
+  }
 
   async ensureDir(): Promise<void> {
     await fs.mkdir(this.dir, { recursive: true })
