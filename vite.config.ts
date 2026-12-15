@@ -22,6 +22,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      // The built viewer that HTML exports are made from (vite.viewer.config.ts).
+      '/export-viewer.html': `http://127.0.0.1:${port}`,
       '/api/local': { target: `http://127.0.0.1:${port}`, headers: { Host: `127.0.0.1:${port}` } },
     },
   },

@@ -5,7 +5,7 @@
   "display_name": "MindMap",
   "version": "0.4.2",
   "description": "Mind maps you and Claude build together: a local MindMap app plus tools for Claude to read and edit your maps.",
-  "long_description": "Runs the MindMap app on your computer and keeps your maps as .mindmap.zip files in a folder you choose. Claude can list and read maps, search cards across them, create new maps from an outline, add, edit, move and delete cards, run spaced-repetition reviews on the app's SM-2 schedule, and open the app at any map. The app and Claude work on the same files: changes on either side show up on the other within seconds. No account, no cloud: everything stays on your computer.",
+  "long_description": "Runs the MindMap app on your computer and keeps your maps as .mindmap.zip files in a folder you choose. Claude can list and read maps, search cards across them, create new maps from an outline, add, edit, move and delete cards, run spaced-repetition reviews on the app's SM-2 schedule, export a map as an interactive web page to share, and open the app at any map. The app and Claude work on the same files: changes on either side show up on the other within seconds. No account, no cloud: everything stays on your computer.",
   "author": {
     "name": "Hoang Dao"
   },
@@ -45,6 +45,10 @@
     {
       "name": "create_mindmap",
       "description": "Create a new map, optionally from an outline."
+    },
+    {
+      "name": "export_mindmap",
+      "description": "Export a map or branch as one interactive HTML file that opens in any browser."
     },
     {
       "name": "add_nodes",

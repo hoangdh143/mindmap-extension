@@ -284,6 +284,10 @@ function ImportPanel({ t }: { t: ReturnType<typeof useT> }) {
         </li>
         <li className="flex gap-2 text-muted-foreground leading-relaxed">
           <span className="text-foreground">•</span>
+          <span>{t.helpImportHtmlRow}</span>
+        </li>
+        <li className="flex gap-2 text-muted-foreground leading-relaxed">
+          <span className="text-foreground">•</span>
           <span>{t.helpImportImportRow}</span>
         </li>
         <li className="flex gap-2 text-muted-foreground leading-relaxed">

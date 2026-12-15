@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { downloadMarkdown, downloadPng, mapToMarkdown, printMap } from './exportMap'
+import { downloadHtml, downloadMarkdown, downloadPng, mapToMarkdown, printMap } from './exportMap'
 import { node } from '@/test/tree'
 
 const tree = () =>
@@ -86,6 +86,24 @@ describe('downloadMarkdown', () => {
     vi.runAllTimers()
     downloadMarkdown(node('///'))
     expect(files[1]?.name).toBe('mindmap.md')
+  })
+})
+
+describe('downloadHtml', () => {
+  it('downloads the viewer page holding the map', async () => {
+    const files = captureDownloads()
+    const page = '<title>__MINDMAP_TITLE__</title>__MINDMAP_DATA__'
+    const fetched = vi.fn(() => Promise.resolve(new Response(page)))
+    vi.stubGlobal('fetch', fetched)
+    await downloadHtml(tree(), { lang: 'vi' })
+    expect(fetched).toHaveBeenCalledWith('/export-viewer.html')
+    expect(files.map((f) => f.name)).toEqual(['Biology.html'])
+    expect(await files[0]?.blob.text()).toMatch(/^<title>Biology<\/title>\{"lang":"vi","root":/)
+  })
+
+  it('fails when the viewer cannot be loaded', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 })))
+    await expect(downloadHtml(tree())).rejects.toThrow('Could not load the export viewer (404)')
   })
 })
 

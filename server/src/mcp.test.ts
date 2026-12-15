@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import JSZip from 'jszip'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createAppControl } from './appControl.js'
@@ -12,6 +13,8 @@ import { MapStore } from './store.js'
 import { createNode, findNode, type MapNode } from './tree.js'
 
 const DAY = 86_400_000
+const TEMPLATE =
+  '<title>__MINDMAP_TITLE__</title><script type="application/json">__MINDMAP_DATA__</script>'
 let dir: string
 let store: MapStore
 let client: Client
@@ -39,7 +42,14 @@ beforeEach(async () => {
     app,
     home: dir,
   })
-  const server = createMcpServer({ store, version: '9.9.9', app, settings, launch })
+  const server = createMcpServer({
+    store,
+    version: '9.9.9',
+    app,
+    settings,
+    launch,
+    viewerTemplate: () => Promise.resolve(TEMPLATE),
+  })
   const [a, b] = InMemoryTransport.createLinkedPair()
   client = new Client({ name: 'test', version: '1' })
   await Promise.all([server.connect(a), client.connect(b)])
@@ -100,13 +110,14 @@ describe('server metadata', () => {
     expect(client.getInstructions()).toContain(dir)
   })
 
-  it('offers the sixteen tools with read-only hints where they apply', async () => {
+  it('offers the seventeen tools with read-only hints where they apply', async () => {
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         'add_nodes',
         'create_mindmap',
         'delete_node',
+        'export_mindmap',
         'get_node',
         'list_due_reviews',
         'list_mindmaps',
@@ -534,6 +545,92 @@ describe('turning the app on and off', () => {
       'The MindMap app is on at http://127.0.0.1:1234, served by another running copy.'
     )
     expect(await ok('stop_mindmap_app')).toMatch(/another running copy of MindMap serves it/)
+  })
+})
+
+describe('export_mindmap', () => {
+  const page = (name: string) => fs.readFile(path.join(dir, name), 'utf8')
+  const dataIn = (html: string) =>
+    JSON.parse(/json">(.*)<\/script>/s.exec(html)?.[1] ?? '') as { root: MapNode }
+
+  it('writes a page next to the map, never over an existing one unless told', async () => {
+    await seed()
+    const text = await ok('export_mindmap', { file: 'Bio.json' })
+    expect(text).toContain('Exported "Biology" (3 cards')
+    expect(text).toContain(path.join(dir, 'Bio.html'))
+    expect(await page('Bio.html')).toContain('<title>Biology</title>')
+    expect(dataIn(await page('Bio.html')).root.children[0]?.note).toBe('The unit of life')
+    expect(launch).not.toHaveBeenCalled()
+
+    await ok('export_mindmap', { file: 'Bio.json' })
+    expect(await store.exists('Bio (2).html')).toBe(true)
+    await fs.writeFile(path.join(dir, 'Bio.html'), 'old')
+    await ok('export_mindmap', { file: 'Bio.json', overwrite: true })
+    expect(await page('Bio.html')).toContain('Biology')
+    expect(await store.exists('Bio (3).html')).toBe(false)
+    expect((await store.list()).map((m) => m.file)).toEqual(['Bio.json'])
+  })
+
+  it('exports one branch, keeps to the subfolder of the map, and opens the page', async () => {
+    const root = createNode({
+      title: 'Deep',
+      children: [{ title: 'A/B', children: [{ title: 'C' }] }],
+    })
+    await store.save({ file: 'sub/Deep.mindmap.zip', format: 'zip', root })
+    await ok('export_mindmap', {
+      file: 'sub/Deep.mindmap.zip',
+      node_id: child(root, 'A/B').id,
+      open: true,
+    })
+    const { root: exported } = dataIn(await page('sub/A B.html'))
+    expect(exported.title).toBe('A/B')
+    expect(exported.children.map((c) => c.title)).toEqual(['C'])
+    expect(launch).toHaveBeenCalledWith(expect.stringMatching(/^file:.*\/sub\/A%20B\.html$/))
+  })
+
+  it('puts the attachments of a zip map inside the page', async () => {
+    const root = createNode({ title: 'Pics' })
+    root.attachments = [
+      {
+        id: 'a',
+        name: 'a.txt',
+        mimeType: 'text/plain',
+        size: 2,
+        data: null,
+        file: 'attachments/a.txt',
+      },
+    ]
+    const zip = new JSZip()
+    zip.file('mindmap.json', JSON.stringify(root))
+    zip.file('attachments/a.txt', 'hi')
+    await fs.writeFile(
+      path.join(dir, 'Pics.mindmap.zip'),
+      await zip.generateAsync({ type: 'nodebuffer' })
+    )
+    await ok('export_mindmap', { file: 'Pics.mindmap.zip' })
+    expect(dataIn(await page('Pics.html')).root.attachments).toEqual([
+      {
+        id: 'a',
+        name: 'a.txt',
+        mimeType: 'text/plain',
+        size: 2,
+        data: 'data:text/plain;base64,aGk=',
+      },
+    ])
+  })
+
+  it('takes a file name, refusing taken names and places outside the folder', async () => {
+    await seed()
+    await ok('export_mindmap', { file: 'Bio.json', output: 'shared/For Ann' })
+    expect(await store.exists('shared/For Ann.html')).toBe(true)
+    const taken = await call('export_mindmap', { file: 'Bio.json', output: 'shared/For Ann.html' })
+    expect(taken.isError).toBe(true)
+    expect(taken.text).toContain('already exists')
+    await ok('export_mindmap', { file: 'Bio.json', output: 'shared/For Ann.html', overwrite: true })
+    const outside = await call('export_mindmap', { file: 'Bio.json', output: '../x.html' })
+    expect(outside.text).toMatch(/outside the mind maps folder/)
+    const map = await call('export_mindmap', { file: 'Bio.json', node_id: 'nope' })
+    expect(map.isError).toBe(true)
   })
 })
 

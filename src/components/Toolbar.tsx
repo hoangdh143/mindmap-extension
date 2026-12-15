@@ -7,7 +7,7 @@ import { useSyncStore } from '@/state/syncStore'
 import { currentNode, findNodeAtPath, findPathById, getPathTitles } from '@/models/MindMap'
 import { countDueForReview, countScheduledForReview, searchNode } from '@/models/Node'
 import { searchAllMaps, type FolderSearchHit } from '@/lib/localFolder'
-import { downloadMarkdown, downloadPng, printMap } from '@/lib/exportMap'
+import { downloadHtml, downloadMarkdown, downloadPng, printMap } from '@/lib/exportMap'
 import { useT } from '@/lib/useTranslation'
 import type { T } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
@@ -27,6 +27,7 @@ import {
   FileUp,
   FileDown,
   FileText,
+  Globe,
   Image as ImageIcon,
   Printer,
   LayoutGrid,
@@ -763,6 +764,18 @@ export function Toolbar({ onHelpClick, onCommandPalette }: ToolbarProps) {
                   icon={FileText}
                   label={t.exportMarkdown}
                   onClick={() => runExport(() => downloadMarkdown(mindMap.root))}
+                />
+                <MenuItem
+                  icon={Globe}
+                  label={t.exportHtml}
+                  onClick={() =>
+                    runExport(() =>
+                      downloadHtml(mindMap.root, {
+                        lang: state.settings.language,
+                        colorTheme: state.settings.colorTheme,
+                      })
+                    )
+                  }
                 />
                 <MenuItem
                   icon={ImageIcon}

@@ -293,24 +293,34 @@ export class MapStore {
       await this.writeBytes(file, bytes)
       return
     }
-    const inlined: MapNode[] = []
-    walk(root, (n) => inlined.push(n))
-    for (const n of inlined) {
-      n.attachments = await Promise.all(
-        n.attachments.map(async (a) => {
-          if (a.data !== null || typeof a.file !== 'string') return a
-          const data = zip.file(a.file)
-          if (!data) return a
-          const { file: _file, ...rest } = a
-          return { ...rest, data: `data:${a.mimeType};base64,${await data.async('base64')}` }
-        })
-      )
-    }
+    await inlineAttachments(root, zip)
     await this.writeBytes(file, Buffer.from(JSON.stringify(root, null, 2), 'utf8'))
   }
 
-  /** A free `<title>.mindmap.zip` name at the top of the folder. */
-  async freeName(title: string): Promise<string> {
+  /** The map's root with attachments inlined as data URLs, for use outside the folder. */
+  async loadInlined(file: string): Promise<MapNode> {
+    const { root, zip } = await this.load(file)
+    if (zip) await inlineAttachments(root, zip)
+    return root
+  }
+
+  /** Write an exported web page into the folder; returns its full path. */
+  async writeHtml(file: string, html: string): Promise<string> {
+    if (!/\.html?$/i.test(file)) throw new Error(`"${file}" is not an .html file name.`)
+    await this.writeBytes(file, Buffer.from(html, 'utf8'))
+    return this.resolve(file)
+  }
+
+  /**
+   * A free `<title><extension>` name in `subfolder`, or at the top of the folder.
+   * With `takeExisting`, the plain name even if a file has it.
+   */
+  async freeName(
+    title: string,
+    extension = '.mindmap.zip',
+    subfolder = '',
+    takeExisting = false
+  ): Promise<string> {
     const base =
       title
         // eslint-disable-next-line no-control-regex -- control characters are invalid in file names
@@ -320,8 +330,8 @@ export class MapStore {
         .replace(/^\.+/, '')
         .slice(0, 80) || 'Untitled'
     for (let n = 1; ; n++) {
-      const name = n === 1 ? `${base}.mindmap.zip` : `${base} (${n}).mindmap.zip`
-      if (!(await this.exists(name))) return name
+      const name = path.posix.join(subfolder, `${base}${n === 1 ? '' : ` (${n})`}${extension}`)
+      if (takeExisting || !(await this.exists(name))) return name
     }
   }
 
@@ -344,6 +354,23 @@ export class MapStore {
     const tmp = `${abs}.${randomUUID()}.tmp`
     await fs.writeFile(tmp, bytes)
     await fs.rename(tmp, abs)
+  }
+}
+
+/** Replace the attachments stored as entries of `zip` with data URLs. */
+async function inlineAttachments(root: MapNode, zip: JSZip): Promise<void> {
+  const nodes: MapNode[] = []
+  walk(root, (n) => nodes.push(n))
+  for (const n of nodes) {
+    n.attachments = await Promise.all(
+      n.attachments.map(async (a) => {
+        if (a.data !== null || typeof a.file !== 'string') return a
+        const data = zip.file(a.file)
+        if (!data) return a
+        const { file: _file, ...rest } = a
+        return { ...rest, data: `data:${a.mimeType};base64,${await data.async('base64')}` }
+      })
+    )
   }
 }
 

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { useQuery } from '@tanstack/react-query'
 import {
   BookOpen,
   Columns3,
   FileText,
+  Globe,
   HelpCircle,
   Image as ImageIcon,
   LayoutGrid,
@@ -28,7 +30,7 @@ import { useUiStore } from '@/state/uiStore'
 import { getPathTitles, selectedNode } from '@/models/MindMap'
 import { searchNode } from '@/models/Node'
 import { listFolderMaps } from '@/lib/localFolder'
-import { downloadMarkdown, downloadPng, printMap } from '@/lib/exportMap'
+import { downloadHtml, downloadMarkdown, downloadPng, printMap } from '@/lib/exportMap'
 import { claudePrompts, copyClaudePrompt } from '@/lib/claudePrompts'
 import { useT } from '@/lib/useTranslation'
 import { isMac, MOD } from '@/lib/platform'
@@ -144,6 +146,17 @@ export function CommandPalette({
         label: t.exportMarkdown,
         icon: FileText,
         run: close(() => downloadMarkdown(root)),
+      },
+      {
+        id: 'html',
+        label: t.exportHtml,
+        icon: Globe,
+        run: close(() => {
+          const { language: lang, colorTheme } = settings
+          downloadHtml(root, { lang, colorTheme }).catch((e: unknown) =>
+            toast.error(t.exportFailed(String(e)))
+          )
+        }),
       },
       {
         id: 'png',

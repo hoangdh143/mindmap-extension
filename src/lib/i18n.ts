@@ -47,6 +47,7 @@ const en = {
   moreMenu: 'More',
   commandPalette: 'Command palette',
   exportMarkdown: 'Export as Markdown',
+  exportHtml: 'Export as interactive page (HTML)',
   exportPng: 'Export as image (PNG)',
   printPdf: 'Print or save as PDF',
   saveCopy: 'Save a copy (.mindmap.zip)…',
@@ -313,6 +314,8 @@ const en = {
     'Your maps are .mindmap.zip files in your mind maps folder, so they are easy to back up or move.',
   helpImportExportRow:
     'Export saves a .mindmap.zip with all notes, attachments and review history.',
+  helpImportHtmlRow:
+    'To share a map with someone who doesn’t have MindMap, export it as an interactive page: one HTML file that opens in any browser, with notes, images and files inside. Review history is left out.',
   helpImportImportRow: 'Import accepts the same .zip, or a plain .json file from older versions.',
   helpImportAttachmentsRow:
     'Drag-and-drop or paste images into any node — they ride along inside the export.',
@@ -423,6 +426,9 @@ const en = {
   outlineHint:
     'Enter: edit · Enter while editing: new card below · Tab / Shift+Tab: indent / outdent · Esc: stop editing',
   exportDefaultName: 'mindmap',
+  viewerExpandAll: 'Expand all',
+  viewerCollapseAll: 'Collapse all',
+  viewerClosePanel: 'Close card',
   // --- maps page / review page ---
   mapsSearchPlaceholder: 'Search maps…',
   mapsSortLabel: 'Sort',
@@ -509,6 +515,7 @@ const vi: T = {
   moreMenu: 'Thêm',
   commandPalette: 'Bảng lệnh',
   exportMarkdown: 'Xuất Markdown',
+  exportHtml: 'Xuất trang tương tác (HTML)',
   exportPng: 'Xuất ảnh (PNG)',
   printPdf: 'In hoặc lưu PDF',
   saveCopy: 'Lưu bản sao (.mindmap.zip)…',
@@ -777,6 +784,8 @@ const vi: T = {
     'Bản đồ là các tệp .mindmap.zip trong thư mục bản đồ của bạn, nên dễ sao lưu hoặc mang đi.',
   helpImportExportRow:
     'Xuất tạo tệp .mindmap.zip với toàn bộ ghi chú, tệp đính kèm và lịch sử ôn tập.',
+  helpImportHtmlRow:
+    'Để chia sẻ bản đồ với người không có MindMap, hãy xuất trang tương tác: một tệp HTML mở được trong mọi trình duyệt, kèm ghi chú, ảnh và tệp. Lịch sử ôn tập không được đưa vào.',
   helpImportImportRow: 'Nhập chấp nhận đúng tệp .zip đó, hoặc tệp .json cũ.',
   helpImportAttachmentsRow:
     'Kéo-thả hoặc dán ảnh trực tiếp vào nút — chúng đi kèm trong file xuất.',
@@ -886,6 +895,9 @@ const vi: T = {
   outlineHint:
     'Enter: sửa · Enter khi đang sửa: thẻ mới bên dưới · Tab / Shift+Tab: thụt vào / lùi ra · Esc: dừng sửa',
   exportDefaultName: 'ban-do',
+  viewerExpandAll: 'Mở rộng tất cả',
+  viewerCollapseAll: 'Thu gọn tất cả',
+  viewerClosePanel: 'Đóng thẻ',
   // --- maps page / review page ---
   mapsSearchPlaceholder: 'Tìm sơ đồ…',
   mapsSortLabel: 'Sắp xếp',

@@ -25,6 +25,29 @@ export function VideoEmbed({ video, title }: { video: VideoSource; title?: strin
     )
   }
 
+  // YouTube refuses to play inside a page opened from disk, as exported maps
+  // are, so there the video opens on its own site.
+  if (window.location.protocol === 'file:') {
+    return (
+      <span className="note-video" onClick={stop} onMouseDown={stop}>
+        <a
+          href={video.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="note-video-facade group"
+        >
+          <span className="note-video-play">
+            <Play className="h-6 w-6 fill-current" />
+          </span>
+          <span className="note-video-caption">
+            <span className="truncate font-medium">{label}</span>
+            <span className="shrink-0 opacity-70">{t.mediaOpenOn(site)}</span>
+          </span>
+        </a>
+      </span>
+    )
+  }
+
   return (
     <span className="note-video" onClick={stop} onMouseDown={stop}>
       {playing ? (

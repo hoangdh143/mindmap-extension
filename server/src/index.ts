@@ -16,9 +16,11 @@
  */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { VIEWER_FILE } from '../../src/lib/htmlExport.js'
 import { startAppServer } from './http.js'
 import { createAppControl } from './appControl.js'
 import { createSettingsControl, loadSettings, resolveSettings, settingsFile } from './settings.js'
@@ -85,7 +87,17 @@ function launch(url: string): Promise<void> {
   })
 }
 
-const server = createMcpServer({ store, version: VERSION, app, settings, launch })
+const server = createMcpServer({
+  store,
+  version: VERSION,
+  app,
+  settings,
+  launch,
+  viewerTemplate: () => {
+    requireAppFiles()
+    return readFile(path.join(APP_DIR, VIEWER_FILE), 'utf8')
+  },
+})
 
 await store.ensureDir().catch((e: unknown) => {
   console.error('[mindmap] could not create the maps folder:', e)

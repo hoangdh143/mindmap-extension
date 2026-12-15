@@ -32,8 +32,8 @@ Upload `dist/mindmap-plugin.zip`, or run
 `/plugin marketplace add ./dist/plugin` and `/plugin install mindmap@mindmap-local`.
 The plugin has the same tools, needs `node` on your PATH, and adds
 the commands `/mindmap:map-topic`, `/mindmap:quiz-me`, `/mindmap:open-app`,
-`/mindmap:app-on`, `/mindmap:app-off` and `/mindmap:settings`. Install either the extension or the
-plugin, not both.
+`/mindmap:export`, `/mindmap:app-on`, `/mindmap:app-off` and `/mindmap:settings`.
+Install either the extension or the plugin, not both.
 
 The plugin starts with `~/Documents/MindMaps`, port 47123 and the app on. To
 change them, ask Claude ("use D:\Maps as my mind maps folder") or run
@@ -79,13 +79,32 @@ In the app:
   **⌘K / Ctrl+K** opens a command palette for actions, cards and maps.
 - **Review**: add cards to spaced-repetition review; the **Daily review** page
   lists what is due across all maps and keeps your streak.
-- **Export** a map as Markdown, a PNG image, or print it / save it as PDF.
+- **Export** a map as Markdown, an interactive web page (HTML), a PNG image, or
+  print it / save it as PDF.
 - **New map** offers templates: study topic, project plan, reading notes and
   meeting notes.
 
 App settings (theme, font, language) are stored by your browser for this
 address. Keep the **App port** setting unchanged, or the app starts with fresh
 settings.
+
+## Sharing a map as a web page
+
+A map can be exported as one `.html` file that opens in any browser, offline and
+without MindMap. The reader can pan, zoom, fold branches, search, and read every
+note with its math, images and attached files.
+
+- **In the app:** **More → Export as interactive page (HTML)**, or the same
+  action in the command palette. The browser downloads the file.
+- **From Claude:** ask to "export my Biology map as a web page"
+  (**export_mindmap**). It can export one branch, and saves the file in the maps
+  folder, next to the map. It only replaces an earlier export when told to.
+
+The file is a copy: later edits to the map don't change it. It holds the cards'
+titles, notes, tags and attachments; review history and Feynman explanations are
+left out. Images that a note links from the web still need a connection, and
+YouTube and Vimeo videos open on their own site when the file is opened from
+disk. The viewer adds about 1.2 MB to each file.
 
 ## Tools
 
@@ -101,6 +120,7 @@ settings.
 | `get_node`           | Shows one card in full (note, tags, Feynman explanation, attachments, review state)                     |
 | `search_mindmaps`    | Searches titles, notes and tags (`#tag` matches tags only)                                              |
 | `create_mindmap`     | Creates a map from nested cards or a Markdown outline                                                   |
+| `export_mindmap`     | Saves a map or branch as one interactive HTML file that opens in any browser                            |
 | `add_nodes`          | Adds cards under a parent                                                                               |
 | `update_node`        | Changes title, note (replace or append), tags or Feynman explanation                                    |
 | `delete_node`        | Deletes a card and everything below it                                                                  |
@@ -115,6 +135,8 @@ Two prompts come with it: **quiz_me** (review the due cards) and **map_topic**
 
 ```
 src/              the MindMap web app (React + Vite), built into extension/app
+src/viewer/       the page that HTML exports are made from, built into one file,
+                  extension/app/export-viewer.html (vite.viewer.config.ts)
 server/src/       the MCP server + local web server, bundled into extension/server
 server/test/      end-to-end tests for the server
 extension/        the bundle that gets packed: manifest.json, icon, built app and server
@@ -192,6 +214,9 @@ browser tests are in `e2e/`.
   through `loadSettings`; the server's maps through `normalizeNode` in
   `server/src/tree.ts`. The Vietnamese strings are typed against the English
   ones, so a missing translation is a compile error.
+
+`src/lib/htmlExport.ts` fills a map into the export page. The app and the server
+both use it, so it must import nothing from either.
 
 `server/src/tree.ts` mirrors the app's `Node` model (`src/models/Node.ts`) and
 SM-2 `reviewNode`. If those change, update both.

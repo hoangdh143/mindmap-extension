@@ -20,7 +20,7 @@ const ext = path.join(root, 'extension')
 const out = path.join(root, 'dist', 'plugin')
 const pluginDir = path.join(out, 'mindmap')
 
-for (const p of ['server/index.js', 'app/index.html']) {
+for (const p of ['server/index.js', 'app/index.html', 'app/export-viewer.html']) {
   if (!existsSync(path.join(ext, p))) {
     console.error(`extension/${p} is missing. Run npm run build first.`)
     process.exit(1)

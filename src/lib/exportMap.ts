@@ -1,10 +1,12 @@
 /**
- * Export a map as Markdown, a PNG image, or a print view (for "Save as PDF").
- * Everything happens in the browser: no network requests.
+ * Export a map as Markdown, an interactive web page, a PNG image, or a print
+ * view (for "Save as PDF"). Everything happens in the browser: nothing leaves
+ * this computer.
  */
 import { hierarchy, tree } from 'd3-hierarchy'
 import type { Node } from '@/models/Node'
 import { branchColor } from '@/lib/branchColors'
+import { buildHtmlExport, VIEWER_FILE, type HtmlExportOptions } from '@/lib/htmlExport'
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -97,6 +99,16 @@ export function mapToMarkdown(root: Node): string {
 export function downloadMarkdown(root: Node): void {
   const blob = new Blob([mapToMarkdown(root)], { type: 'text/markdown;charset=utf-8' })
   download(blob, `${fileBase(root)}.md`)
+}
+
+// ── Interactive HTML ─────────────────────────────────────────────────────────
+
+/** Download the map as one HTML file anyone can open, pan, search and read. */
+export async function downloadHtml(root: Node, options?: HtmlExportOptions): Promise<void> {
+  const res = await fetch(`/${VIEWER_FILE}`)
+  if (!res.ok) throw new Error(`Could not load the export viewer (${res.status})`)
+  const html = buildHtmlExport(await res.text(), root, options)
+  download(new Blob([html], { type: 'text/html;charset=utf-8' }), `${fileBase(root)}.html`)
 }
 
 // ── PNG ──────────────────────────────────────────────────────────────────────

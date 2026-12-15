@@ -313,6 +313,13 @@ describe('freeName and trash', () => {
     expect(await store.freeName('Bio')).toBe('Bio (3).mindmap.zip')
   })
 
+  it('writes web pages only under .html names', async () => {
+    await store.save({ file: 'Bio.json', format: 'json', root: tree() })
+    expect(await store.writeHtml('Bio.html', '<p>')).toBe(path.join(dir, 'Bio.html'))
+    await expect(store.writeHtml('Bio.json', '<p>')).rejects.toThrow(/not an .html file name/)
+    expect((await store.load('Bio.json')).root.title).toBe('Biology')
+  })
+
   it('moves deleted maps into .trash, out of the list', async () => {
     await store.save({ file: 'Bio.json', format: 'json', root: tree() })
     await store.list()

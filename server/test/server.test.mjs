@@ -137,6 +137,7 @@ test('lists every tool', async () => {
     'add_nodes',
     'create_mindmap',
     'delete_node',
+    'export_mindmap',
     'get_node',
     'list_due_reviews',
     'list_mindmaps',
@@ -157,6 +158,19 @@ test('lists maps and skips non-map files', async () => {
   const { text } = await call('list_mindmaps')
   assert.match(text, /Biology\.mindmap\.zip — "Biology", 3 cards/)
   assert.doesNotMatch(text, /notes\.json/)
+})
+
+test('exports a map as one self-contained page', async () => {
+  const r = await call('export_mindmap', { file: 'Biology.mindmap.zip', output: 'Shared' })
+  assert.equal(r.isError, false, r.text)
+  const html = await readFile(path.join(dir, 'Shared.html'), 'utf8')
+  assert.match(html, /<title>Biology<\/title>/)
+  assert.match(html, /The basic unit of life\./)
+  // The attached picture is inside, the review history is not.
+  assert.ok(html.includes(`data:image/png;base64,${Buffer.from('fakepng').toString('base64')}`))
+  assert.doesNotMatch(html, /2020-01-01T00:00/)
+  // Nothing is loaded from other files.
+  assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+stylesheet/)
 })
 
 test('reads, searches and shows cards', async () => {

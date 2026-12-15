@@ -3,9 +3,12 @@
  * Built by a function so tests can run it against a temporary folder, with a
  * fake browser launcher, over an in-memory transport.
  */
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
+import { buildHtmlExport } from '../../src/lib/htmlExport.js'
 import type { AppControl } from './appControl.js'
 import { type SettingsControl, describeSettings } from './settings.js'
 import { MapStore } from './store.js'
@@ -33,6 +36,8 @@ export interface McpDeps {
   settings: SettingsControl
   /** Open a URL in the user's browser. */
   launch: (url: string) => Promise<void>
+  /** The built page that HTML exports are made from. */
+  viewerTemplate: () => Promise<string>
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -82,7 +87,8 @@ const fileArg = z
 const nodeIdArg = z.string().describe('Node id, from read_mindmap or search_mindmaps.')
 
 /** The MindMap MCP server, not yet connected to a transport. */
-export function createMcpServer({ store, version, app, settings, launch }: McpDeps): McpServer {
+export function createMcpServer(deps: McpDeps): McpServer {
+  const { store, version, app, settings, launch, viewerTemplate } = deps
   const server = new McpServer(
     { name: 'mindmap', version },
     {
@@ -91,6 +97,7 @@ export function createMcpServer({ store, version, app, settings, launch }: McpDe
         'Each map is a tree of cards (title, Markdown note, tags). Read a map with read_mindmap to get node ids before editing.',
         'Ids are stable; always edit by id.',
         'The user can view and edit the same maps in the MindMap app (open_mindmap_app); an open map shows your changes within a few seconds.',
+        'To give someone a map they can explore without MindMap, use export_mindmap.',
       ].join(' '),
     }
   )
@@ -265,6 +272,55 @@ export function createMcpServer({ store, version, app, settings, launch }: McpDe
         })
         await store.save({ file: name, format: MapStore.formatOf(name), root })
         return `Created ${name} with ${countNodes(root) - 1} cards (root id: ${root.id}).`
+      })
+  )
+
+  server.registerTool(
+    'export_mindmap',
+    {
+      title: 'Export as an interactive web page',
+      description:
+        'Export a map, or one branch of it, as a single interactive HTML file that opens in any browser, offline and without MindMap: pan, zoom, fold branches, search, and read full notes with math, images and attached files. Review history and Feynman explanations are left out. The file is saved in the mind maps folder and does not change when the map does; export again to refresh it.',
+      inputSchema: {
+        file: fileArg,
+        node_id: z
+          .string()
+          .optional()
+          .describe('Export only this card and everything below it. Default: the whole map.'),
+        output: z
+          .string()
+          .optional()
+          .describe(
+            'File name for the page, relative to the mind maps folder; ".html" is added if missing. Default: named after the map (or the branch) and saved next to it, with a number added if that name is taken.'
+          ),
+        overwrite: z
+          .boolean()
+          .optional()
+          .describe('Replace the page if it already exists, e.g. to refresh an earlier export.'),
+        open: z.boolean().optional().describe('Also open the page in the default browser.'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+    },
+    ({ file, node_id, output, overwrite, open }) =>
+      run(async () => {
+        const { node } = requireNode(await store.loadInlined(file), node_id)
+        const html = buildHtmlExport(await viewerTemplate(), node)
+        let name: string
+        if (output) {
+          name = /\.html?$/i.test(output) ? output : `${output}.html`
+          if (!overwrite && (await store.exists(name)))
+            throw new Error(`"${name}" already exists. Pick another name or set overwrite.`)
+        } else {
+          const title = node_id
+            ? node.title
+            : path.basename(file).replace(/(\.mindmap)?\.(zip|json)$/i, '')
+          const folder = path.posix.dirname(file.replaceAll('\\', '/'))
+          name = await store.freeName(title, '.html', folder, overwrite)
+        }
+        const saved = await store.writeHtml(name, html)
+        if (open) await launch(pathToFileURL(saved).href)
+        const size = (Buffer.byteLength(html) / 1_048_576).toFixed(1)
+        return `Exported "${node.title}" (${countNodes(node) - 1} cards, ${size} MB) to ${saved}${open ? ' and opened it in the browser' : ''}.`
       })
   )
 
