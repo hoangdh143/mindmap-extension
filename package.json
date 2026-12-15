@@ -1,7 +1,7 @@
 {
   "name": "mindmap-extension",
   "private": true,
-  "version": "0.4.2",
+  "version": "0.5.0",
   "type": "module",
   "description": "MindMap as a Claude Desktop extension: a local mind-map app plus MCP tools. Maps stay in a folder on your computer.",
   "scripts": {

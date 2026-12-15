@@ -27,7 +27,7 @@ import { createSettingsControl, loadSettings, resolveSettings, settingsFile } fr
 import { MapStore } from './store.js'
 import { createMcpServer } from './mcp.js'
 
-const VERSION = '0.4.2'
+const VERSION = '0.5.0'
 
 // The extension's settings arrive as MINDMAP_* variables; anything they leave
 // out comes from MindMap's settings file (see settings.ts), then the defaults.

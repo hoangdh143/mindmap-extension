@@ -1,7 +1,7 @@
 {
   "name": "mindmap",
   "displayName": "MindMap",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "Mind maps you and Claude build together: a local MindMap app plus tools for Claude to read and edit your maps. Maps stay as .mindmap.zip files in a folder on your computer.",
   "author": {
     "name": "Hoang Dao"
