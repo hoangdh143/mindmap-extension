@@ -8,6 +8,6 @@
   },
   "homepage": "https://github.com/hoangdh143/mindmap-extension",
   "repository": "https://github.com/hoangdh143/mindmap-extension",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "keywords": ["mindmap", "notes", "outline", "flashcards", "spaced repetition"]
 }

@@ -126,7 +126,7 @@
     "flashcards",
     "spaced repetition"
   ],
-  "license": "UNLICENSED",
+  "license": "MIT",
   "compatibility": {
     "platforms": [
       "darwin",

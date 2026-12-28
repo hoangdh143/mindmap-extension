@@ -283,3 +283,7 @@ both use it, so it must import nothing from either.
 
 `server/src/tree.ts` mirrors the app's `Node` model (`src/models/Node.ts`) and
 SM-2 `reviewNode`. If those change, update both.
+
+## License
+
+[MIT](LICENSE)

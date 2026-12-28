@@ -44,6 +44,7 @@ await cp(path.join(root, 'plugin'), pluginDir, { recursive: true })
 await cp(path.join(ext, 'server'), path.join(pluginDir, 'server'), { recursive: true })
 await cp(path.join(ext, 'app'), path.join(pluginDir, 'app'), { recursive: true })
 await cp(path.join(ext, 'icon.png'), path.join(pluginDir, 'icon.png'))
+await cp(path.join(root, 'LICENSE'), path.join(pluginDir, 'LICENSE'))
 
 await mkdir(path.join(out, '.claude-plugin'))
 await writeFile(
