@@ -366,7 +366,7 @@ export function MilkdownNoteEditor({ value, onSave, onCancel, saveRef, clickCoor
           type="button"
           onClick={wrapSelectionAsLink}
           title="Link selected text to a card ([[term]])"
-          className="h-5 px-2 rounded text-[11px] text-violet-600 dark:text-violet-400 hover:bg-violet-500/10 transition-colors flex items-center gap-0.5"
+          className="h-5 px-2 rounded text-[11px] text-primary hover:bg-primary/10 transition-colors flex items-center gap-0.5"
         >
           <Link2 className="h-2.5 w-2.5" /> Link term
         </button>

@@ -15,7 +15,7 @@ const lang = str(data['lang'], navigator.language).startsWith('vi') ? 'vi' : 'en
 const html = document.documentElement
 html.lang = lang
 html.classList.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches)
-html.setAttribute('data-color-theme', str(data['colorTheme'], 'violet'))
+html.setAttribute('data-color-theme', str(data['colorTheme'], 'lagoon'))
 
 const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('Missing #root element')

@@ -1,4 +1,7 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+/* `dark:` follows the app's own dark mode setting, not the computer's. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
@@ -85,12 +88,27 @@
 }
 
 @layer base {
-  * { box-sizing: border-box; border-color: hsl(var(--border)); }
-  html, body {
+  * {
+    box-sizing: border-box;
+    border-color: hsl(var(--border));
+  }
+  html,
+  body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
-    margin: 0; padding: 0; overflow: hidden;
-    font-family: var(--font-body, 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(
+      --font-body,
+      'Inter',
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif
+    );
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'ss01';
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -105,24 +123,38 @@
   /* Soft app-wide ambient gradient (subtle, only in dark) */
   .dark body::before {
     content: '';
-    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
     background:
       radial-gradient(ellipse 80% 50% at 20% 0%, hsl(256 60% 30% / 0.18), transparent 60%),
       radial-gradient(ellipse 60% 50% at 100% 100%, hsl(220 60% 30% / 0.15), transparent 60%);
   }
-  #root { position: relative; z-index: 1; }
+  #root {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 /* Scrollbars — slim and themed */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
 ::-webkit-scrollbar-thumb {
   background: hsl(var(--muted-foreground) / 0.25);
   border-radius: 8px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
-::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground) / 0.45); background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.45);
+  background-clip: content-box;
+}
 
 /* Hide the scrollbar while keeping the element scrollable (used by the phone
    toolbar, where an 8px bar in a 48px-tall row looks broken). Registered as a
@@ -130,54 +162,189 @@
 @utility no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
-  &::-webkit-scrollbar { display: none; }
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* Markdown body — friendlier defaults */
-.markdown-body { color: inherit; line-height: 1.65; }
-.markdown-body p { margin: 0.4em 0; }
+.markdown-body {
+  color: inherit;
+  line-height: 1.65;
+}
+.markdown-body p {
+  margin: 0.4em 0;
+}
 /* Tailwind's preflight resets `list-style: none` on ul/ol, which silently ate
    the bullets and numbers from every markdown list — notes, Chat answers,
    Feynman feedback, Review — leaving indented text with no marker at all. */
-.markdown-body ul, .markdown-body ol { padding-left: 1.4em; margin: 0.4em 0; }
-.markdown-body ul { list-style: disc outside; }
-.markdown-body ol { list-style: decimal outside; }
-.markdown-body ul ul { list-style-type: circle; }
-.markdown-body ul ul ul { list-style-type: square; }
-.markdown-body li { margin: 0.2em 0; }
-.markdown-body li::marker { color: hsl(var(--muted-foreground) / 0.7); }
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.4em;
+  margin: 0.4em 0;
+}
+.markdown-body ul {
+  list-style: disc outside;
+}
+.markdown-body ol {
+  list-style: decimal outside;
+}
+.markdown-body ul ul {
+  list-style-type: circle;
+}
+.markdown-body ul ul ul {
+  list-style-type: square;
+}
+.markdown-body li {
+  margin: 0.2em 0;
+}
+.markdown-body li::marker {
+  color: hsl(var(--muted-foreground) / 0.7);
+}
 /* GFM task lists render their own checkbox — a disc alongside it reads as noise. */
-.markdown-body ul.contains-task-list { list-style: none; padding-left: 0.2em; }
-.markdown-body li.task-list-item { list-style: none; }
-.markdown-body code { background: hsl(var(--muted)); padding: 0.15em 0.4em; border-radius: 4px; font-size: 0.85em; font-family: 'JetBrains Mono', ui-monospace, monospace; }
-.markdown-body pre { background: hsl(var(--muted)); padding: 0.9em 1em; border-radius: 10px; overflow-x: auto; margin: 0.6em 0; border: 1px solid hsl(var(--border)); }
-.markdown-body pre code { background: none; padding: 0; font-size: 0.85em; }
-.markdown-body h1 { font-size: 1.3em; font-weight: 700; margin: 0.8em 0 0.4em; letter-spacing: -0.01em; }
-.markdown-body h2 { font-size: 1.13em; font-weight: 600; margin: 0.7em 0 0.35em; letter-spacing: -0.005em; }
-.markdown-body h3, .markdown-body h4 { font-size: 1em; font-weight: 600; margin: 0.55em 0 0.3em; }
-.markdown-body blockquote { border-left: 3px solid hsl(var(--primary) / 0.5); padding-left: 0.9em; margin: 0.6em 0; color: hsl(var(--muted-foreground)); font-style: italic; }
-.markdown-body hr { border: none; border-top: 1px solid hsl(var(--border)); margin: 0.85em 0; }
-.markdown-body strong { font-weight: 600; }
-.markdown-body em { font-style: italic; }
-.markdown-body del { text-decoration: line-through; opacity: 0.7; }
-.markdown-body a { color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.markdown-body a:hover { opacity: 0.8; }
+.markdown-body ul.contains-task-list {
+  list-style: none;
+  padding-left: 0.2em;
+}
+.markdown-body li.task-list-item {
+  list-style: none;
+}
+.markdown-body code {
+  background: hsl(var(--muted));
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  font-size: 0.85em;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+.markdown-body pre {
+  background: hsl(var(--muted));
+  padding: 0.9em 1em;
+  border-radius: 10px;
+  overflow-x: auto;
+  margin: 0.6em 0;
+  border: 1px solid hsl(var(--border));
+}
+.markdown-body pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.85em;
+}
+.markdown-body h1 {
+  font-size: 1.3em;
+  font-weight: 700;
+  margin: 0.8em 0 0.4em;
+  letter-spacing: -0.01em;
+}
+.markdown-body h2 {
+  font-size: 1.13em;
+  font-weight: 600;
+  margin: 0.7em 0 0.35em;
+  letter-spacing: -0.005em;
+}
+.markdown-body h3,
+.markdown-body h4 {
+  font-size: 1em;
+  font-weight: 600;
+  margin: 0.55em 0 0.3em;
+}
+.markdown-body blockquote {
+  border-left: 3px solid hsl(var(--primary) / 0.5);
+  padding-left: 0.9em;
+  margin: 0.6em 0;
+  color: hsl(var(--muted-foreground));
+  font-style: italic;
+}
+.markdown-body hr {
+  border: none;
+  border-top: 1px solid hsl(var(--border));
+  margin: 0.85em 0;
+}
+.markdown-body strong {
+  font-weight: 600;
+}
+.markdown-body em {
+  font-style: italic;
+}
+.markdown-body del {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.markdown-body a {
+  color: hsl(var(--primary));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.markdown-body a:hover {
+  opacity: 0.8;
+}
 /* Card cross-links ([[term]] "subscripts") — styled link with a tiny trailing arrow. */
-.markdown-body a.card-link { color: hsl(var(--primary)); text-decoration: none; border-bottom: 1px dashed hsl(var(--primary) / 0.5); cursor: pointer; white-space: nowrap; }
-.markdown-body a.card-link:hover { opacity: 1; border-bottom-color: hsl(var(--primary)); }
-.markdown-body span.card-link { color: inherit; }
-.markdown-body .card-link-icon { display: inline-block; width: 0.72em; height: 0.72em; vertical-align: super; margin-left: 0.05em; stroke-width: 2.5; }
-.markdown-body img { max-width: 100%; border-radius: 8px; margin: 0.5em 0; }
-.markdown-body table { border-collapse: collapse; width: 100%; margin: 0.6em 0; font-size: 0.9em; border-radius: 8px; overflow: hidden; }
-.markdown-body th { background: hsl(var(--muted)); font-weight: 600; text-align: left; padding: 0.45em 0.7em; border: 1px solid hsl(var(--border)); }
-.markdown-body td { padding: 0.4em 0.7em; border: 1px solid hsl(var(--border)); }
-.markdown-body tr:nth-child(even) td { background: hsl(var(--muted) / 0.4); }
-.markdown-body input[type="checkbox"] { margin-right: 0.45em; accent-color: hsl(var(--primary)); }
-.markdown-body .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.5em 0; }
-.katex { color: inherit; }
+.markdown-body a.card-link {
+  color: hsl(var(--primary));
+  text-decoration: none;
+  border-bottom: 1px dashed hsl(var(--primary) / 0.5);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.markdown-body a.card-link:hover {
+  opacity: 1;
+  border-bottom-color: hsl(var(--primary));
+}
+.markdown-body span.card-link {
+  color: inherit;
+}
+.markdown-body .card-link-icon {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  vertical-align: super;
+  margin-left: 0.05em;
+  stroke-width: 2.5;
+}
+.markdown-body img {
+  max-width: 100%;
+  border-radius: 8px;
+  margin: 0.5em 0;
+}
+.markdown-body table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.6em 0;
+  font-size: 0.9em;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.markdown-body th {
+  background: hsl(var(--muted));
+  font-weight: 600;
+  text-align: left;
+  padding: 0.45em 0.7em;
+  border: 1px solid hsl(var(--border));
+}
+.markdown-body td {
+  padding: 0.4em 0.7em;
+  border: 1px solid hsl(var(--border));
+}
+.markdown-body tr:nth-child(even) td {
+  background: hsl(var(--muted) / 0.4);
+}
+.markdown-body input[type='checkbox'] {
+  margin-right: 0.45em;
+  accent-color: hsl(var(--primary));
+}
+.markdown-body .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.5em 0;
+}
+.katex {
+  color: inherit;
+}
 
 /* Milkdown WYSIWYG note editor */
-.milkdown-note .milkdown { outline: none; }
+.milkdown-note .milkdown {
+  outline: none;
+}
 .milkdown-note .ProseMirror {
   outline: none;
   white-space: pre-wrap;
@@ -187,13 +354,27 @@
   color: inherit;
   caret-color: hsl(var(--primary));
 }
-.milkdown-note .ProseMirror > * { margin-top: 0.4em; margin-bottom: 0.4em; }
-.milkdown-note .ProseMirror > *:first-child { margin-top: 0; }
-.milkdown-note .ProseMirror > *:last-child { margin-bottom: 0; }
-.milkdown-note .ProseMirror p { margin: 0.3em 0; }
+.milkdown-note .ProseMirror > * {
+  margin-top: 0.4em;
+  margin-bottom: 0.4em;
+}
+.milkdown-note .ProseMirror > *:first-child {
+  margin-top: 0;
+}
+.milkdown-note .ProseMirror > *:last-child {
+  margin-bottom: 0;
+}
+.milkdown-note .ProseMirror p {
+  margin: 0.3em 0;
+}
 .milkdown-note .ProseMirror ul,
-.milkdown-note .ProseMirror ol { padding-left: 1.4em; margin: 0.3em 0; }
-.milkdown-note .ProseMirror li { margin: 0.15em 0; }
+.milkdown-note .ProseMirror ol {
+  padding-left: 1.4em;
+  margin: 0.3em 0;
+}
+.milkdown-note .ProseMirror li {
+  margin: 0.15em 0;
+}
 .milkdown-note .ProseMirror code {
   background: hsl(var(--muted));
   padding: 0.15em 0.4em;
@@ -209,10 +390,25 @@
   margin: 0.5em 0;
   border: 1px solid hsl(var(--border));
 }
-.milkdown-note .ProseMirror pre code { background: none; padding: 0; }
-.milkdown-note .ProseMirror h1 { font-size: 1.2em; font-weight: 700; margin: 0.6em 0 0.3em; }
-.milkdown-note .ProseMirror h2 { font-size: 1.05em; font-weight: 600; margin: 0.55em 0 0.25em; }
-.milkdown-note .ProseMirror h3 { font-size: 1em; font-weight: 600; margin: 0.5em 0 0.2em; }
+.milkdown-note .ProseMirror pre code {
+  background: none;
+  padding: 0;
+}
+.milkdown-note .ProseMirror h1 {
+  font-size: 1.2em;
+  font-weight: 700;
+  margin: 0.6em 0 0.3em;
+}
+.milkdown-note .ProseMirror h2 {
+  font-size: 1.05em;
+  font-weight: 600;
+  margin: 0.55em 0 0.25em;
+}
+.milkdown-note .ProseMirror h3 {
+  font-size: 1em;
+  font-weight: 600;
+  margin: 0.5em 0 0.2em;
+}
 .milkdown-note .ProseMirror blockquote {
   border-left: 3px solid hsl(var(--primary) / 0.5);
   padding-left: 0.8em;
@@ -220,16 +416,41 @@
   color: hsl(var(--muted-foreground));
   font-style: italic;
 }
-.milkdown-note .ProseMirror hr { border: none; border-top: 1px solid hsl(var(--border)); margin: 0.7em 0; }
-.milkdown-note .ProseMirror strong { font-weight: 600; }
-.milkdown-note .ProseMirror em { font-style: italic; }
-.milkdown-note .ProseMirror a { color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 2px; }
-.milkdown-note .ProseMirror img { max-width: 100%; border-radius: 6px; }
+.milkdown-note .ProseMirror hr {
+  border: none;
+  border-top: 1px solid hsl(var(--border));
+  margin: 0.7em 0;
+}
+.milkdown-note .ProseMirror strong {
+  font-weight: 600;
+}
+.milkdown-note .ProseMirror em {
+  font-style: italic;
+}
+.milkdown-note .ProseMirror a {
+  color: hsl(var(--primary));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.milkdown-note .ProseMirror img {
+  max-width: 100%;
+  border-radius: 6px;
+}
 /* Math nodes */
-.milkdown-note .ProseMirror .math-inline { display: inline; }
-.milkdown-note .ProseMirror .math-block { display: block; text-align: center; margin: 0.6em 0; overflow-x: auto; }
+.milkdown-note .ProseMirror .math-inline {
+  display: inline;
+}
+.milkdown-note .ProseMirror .math-block {
+  display: block;
+  text-align: center;
+  margin: 0.6em 0;
+  overflow-x: auto;
+}
 /* Selected node highlight */
-.milkdown-note .ProseMirror .ProseMirror-selectednode { outline: 2px solid hsl(var(--primary) / 0.5); border-radius: 4px; }
+.milkdown-note .ProseMirror .ProseMirror-selectednode {
+  outline: 2px solid hsl(var(--primary) / 0.5);
+  border-radius: 4px;
+}
 /* Placeholder for empty editor */
 .milkdown-note .ProseMirror > p:only-child:first-child:empty::before {
   content: 'Add notes… (Markdown & math supported)';
@@ -240,10 +461,14 @@
 
 /* Friendly keyboard chip */
 kbd {
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 0.72rem; font-weight: 500;
-  padding: 0.1rem 0.4rem; min-width: 1.4rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.1rem 0.4rem;
+  min-width: 1.4rem;
   background: hsl(var(--muted));
   border: 1px solid hsl(var(--border));
   border-bottom-width: 2px;
@@ -259,10 +484,18 @@ kbd {
    (opacity-60 on unselected cards, opacity-30 while another card is being
    edited). `backwards` still hides the element before the first frame. */
 @keyframes softPop {
-  from { opacity: 0; transform: translateY(2px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
-.anim-pop { animation: softPop 200ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.anim-pop {
+  animation: softPop 200ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
 
 /* ---------------------------------------------------------------------------
    Graph view. Scene paths/labels are non-interactive (hit-testing is done with
@@ -271,23 +504,38 @@ kbd {
    `html.eink` and `prefers-reduced-motion` (handled above) disable them with no
    extra code — e-readers get a calm, static graph automatically.
 --------------------------------------------------------------------------- */
-.mm-graph { cursor: grab; }
-.mm-graph:active { cursor: grabbing; }
+.mm-graph {
+  cursor: grab;
+}
+.mm-graph:active {
+  cursor: grabbing;
+}
 .mm-graph .gv-scene,
 .mm-graph .gv-label,
 .mm-graph .gv-overlay-focus,
 .mm-graph .gv-focus,
-.mm-graph .gv-hover-dot { pointer-events: none; }
+.mm-graph .gv-hover-dot {
+  pointer-events: none;
+}
 
 .mm-graph .gv-treelink {
   fill: none;
   stroke: hsl(var(--muted-foreground) / 0.35);
   stroke-width: 1;
 }
-.mm-graph .gv-dot { stroke: hsl(var(--background)); stroke-width: 1.5px; }
-.mm-graph .gv-dot-due { fill: #f43f5e; }
-.mm-graph .gv-dot-reviewed { fill: #34d399; }
-.mm-graph .gv-dot-new { fill: hsl(var(--primary)); }
+.mm-graph .gv-dot {
+  stroke: hsl(var(--background));
+  stroke-width: 1.5px;
+}
+.mm-graph .gv-dot-due {
+  fill: #f43f5e;
+}
+.mm-graph .gv-dot-reviewed {
+  fill: #34d399;
+}
+.mm-graph .gv-dot-new {
+  fill: hsl(var(--primary));
+}
 .mm-graph .gv-root {
   fill: hsl(var(--primary));
   stroke: hsl(var(--background));
@@ -302,8 +550,14 @@ kbd {
   animation: gvNavEnter 260ms ease-out;
 }
 @keyframes gvNavEnter {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 /* ring marking a frontier dot whose subtree is collapsed at the current zoom */
@@ -312,7 +566,6 @@ kbd {
   stroke: hsl(var(--muted-foreground) / 0.5);
   stroke-width: 1.25px;
 }
-
 
 /* cross-links ([[wiki links]]) */
 .mm-graph .gv-cross {
@@ -331,8 +584,14 @@ kbd {
   stroke-dasharray: 4 5;
   opacity: 0.45;
 }
-.mm-graph .gv-arrow-head { fill: #34d399; }
-@keyframes gvFlow { to { stroke-dashoffset: -14; } }
+.mm-graph .gv-arrow-head {
+  fill: #34d399;
+}
+@keyframes gvFlow {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
 
 /* labels */
 .mm-graph .gv-label {
@@ -343,7 +602,9 @@ kbd {
   stroke-width: 3px;
   stroke-linejoin: round;
 }
-.mm-graph .gv-label-focus { font-weight: 700; }
+.mm-graph .gv-label-focus {
+  font-weight: 700;
+}
 
 /* focus ring on the currently-navigated node — pulses (disabled on e-ink) */
 .mm-graph .gv-focus {
@@ -355,8 +616,15 @@ kbd {
   animation: gvPulse 2.2s ease-in-out infinite;
 }
 @keyframes gvPulse {
-  0%, 100% { transform: scale(1); opacity: 0.85; }
-  50% { transform: scale(1.35); opacity: 0.4; }
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.4;
+  }
 }
 .mm-graph .gv-hover-dot {
   fill: none;
@@ -367,7 +635,9 @@ kbd {
 
 /* G6: honor OS-level reduce-motion preference */
 @media (prefers-reduced-motion: reduce) {
-  .anim-pop { animation: none; }
+  .anim-pop {
+    animation: none;
+  }
   *,
   *::before,
   *::after {
@@ -387,17 +657,26 @@ kbd {
 --------------------------------------------------------------------------- */
 @media (hover: none), (pointer: coarse) {
   /* Force-reveal controls that are otherwise opacity-0 / hidden until hover. */
-  .touch-show { opacity: 1 !important; }
-  .touch-flex { display: flex !important; }
+  .touch-show {
+    opacity: 1 !important;
+  }
+  .touch-flex {
+    display: flex !important;
+  }
   /* Hide hover-swap content (e.g. badges that flip to action buttons) so the
      revealed actions don't stack on top of it. */
-  .touch-hidden { display: none !important; }
+  .touch-hidden {
+    display: none !important;
+  }
 }
 @media (pointer: coarse) {
   /* Primary tap targets: enforce a 44px minimum hit area. */
   .touch-target,
   .mm-toolbar-actions button,
-  .mm-graph-controls button { min-height: 44px; min-width: 44px; }
+  .mm-graph-controls button {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 /* Keep fixed app chrome and dialogs clear of iOS notches/home indicators.
@@ -426,8 +705,186 @@ kbd {
 
 /* ─── Color themes ─────────────────────────────────────────────────────────── */
 
+/* Lagoon — deep teal with coral, the default */
+:root[data-color-theme='lagoon'] {
+  --background: 180 36% 97%;
+  --foreground: 189 43% 12%;
+  --card-foreground: 189 43% 12%;
+  --popover-foreground: 189 43% 12%;
+  --primary: 185 77% 26%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 182 28% 93%;
+  --secondary-foreground: 189 43% 16%;
+  --muted: 182 28% 93%;
+  --muted-foreground: 189 18% 35%;
+  --accent: 180 45% 90%;
+  --accent-foreground: 187 70% 18%;
+  --border: 183 26% 86%;
+  --input: 183 26% 86%;
+  --ring: 185 77% 26%;
+}
+.dark[data-color-theme='lagoon'] {
+  --background: 192 48% 8%;
+  --foreground: 180 32% 92%;
+  --card: 191 42% 13%;
+  --card-foreground: 180 32% 92%;
+  --popover: 191 42% 13%;
+  --popover-foreground: 180 32% 92%;
+  --primary: 178 50% 57%;
+  --primary-foreground: 185 68% 10%;
+  --secondary: 190 30% 18%;
+  --secondary-foreground: 180 32% 92%;
+  --muted: 190 30% 17%;
+  --muted-foreground: 187 19% 63%;
+  --accent: 186 36% 20%;
+  --accent-foreground: 178 55% 84%;
+  --border: 191 31% 22%;
+  --input: 191 31% 22%;
+  --ring: 178 50% 57%;
+}
+.dark[data-color-theme='lagoon'] body::before {
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 0%, hsl(180 60% 28% / 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, hsl(13 60% 35% / 0.1), transparent 60%);
+}
+
+/* Grove — moss green with marigold */
+:root[data-color-theme='grove'] {
+  --background: 86 37% 96%;
+  --foreground: 124 20% 14%;
+  --card: 0 0% 100%;
+  --card-foreground: 124 20% 14%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 124 20% 14%;
+  --primary: 130 30% 32%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 90 29% 92%;
+  --secondary-foreground: 124 20% 14%;
+  --muted: 90 29% 92%;
+  --muted-foreground: 117 10% 37%;
+  --accent: 100 34% 88%;
+  --accent-foreground: 132 36% 21%;
+  --border: 93 25% 86%;
+  --input: 93 25% 86%;
+  --ring: 130 30% 32%;
+}
+.dark[data-color-theme='grove'] {
+  --background: 133 21% 8%;
+  --foreground: 97 30% 92%;
+  --card: 129 19% 13%;
+  --card-foreground: 97 30% 92%;
+  --popover: 129 19% 13%;
+  --popover-foreground: 97 30% 92%;
+  --primary: 117 37% 68%;
+  --primary-foreground: 111 41% 10%;
+  --secondary: 136 16% 18%;
+  --secondary-foreground: 97 30% 92%;
+  --muted: 136 16% 18%;
+  --muted-foreground: 110 14% 64%;
+  --accent: 135 22% 21%;
+  --accent-foreground: 114 49% 85%;
+  --border: 131 15% 22%;
+  --input: 131 15% 22%;
+  --ring: 117 37% 68%;
+}
+.dark[data-color-theme='grove'] body::before {
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 0%, hsl(108 35% 24% / 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, hsl(40 60% 28% / 0.1), transparent 60%);
+}
+
+/* Plum — berry with apricot */
+:root[data-color-theme='plum'] {
+  --background: 324 45% 98%;
+  --foreground: 328 35% 13%;
+  --card: 0 0% 100%;
+  --card-foreground: 328 35% 13%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 328 35% 13%;
+  --primary: 330 49% 36%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 327 35% 94%;
+  --secondary-foreground: 328 35% 13%;
+  --muted: 327 35% 94%;
+  --muted-foreground: 331 14% 41%;
+  --accent: 334 64% 92%;
+  --accent-foreground: 329 53% 26%;
+  --border: 330 31% 89%;
+  --input: 330 31% 89%;
+  --ring: 330 49% 36%;
+}
+.dark[data-color-theme='plum'] {
+  --background: 323 29% 9%;
+  --foreground: 332 48% 94%;
+  --card: 323 26% 14%;
+  --card-foreground: 332 48% 94%;
+  --popover: 323 26% 14%;
+  --popover-foreground: 332 48% 94%;
+  --primary: 334 74% 77%;
+  --primary-foreground: 330 57% 15%;
+  --secondary: 326 22% 19%;
+  --secondary-foreground: 332 48% 94%;
+  --muted: 326 22% 19%;
+  --muted-foreground: 333 20% 67%;
+  --accent: 329 28% 23%;
+  --accent-foreground: 336 81% 90%;
+  --border: 326 22% 23%;
+  --input: 326 22% 23%;
+  --ring: 334 74% 77%;
+}
+.dark[data-color-theme='plum'] body::before {
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 0%, hsl(330 50% 32% / 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, hsl(25 60% 32% / 0.1), transparent 60%);
+}
+
+/* Ink — navy with sunny yellow */
+:root[data-color-theme='ink'] {
+  --background: 223 64% 98%;
+  --foreground: 226 46% 15%;
+  --card: 0 0% 100%;
+  --card-foreground: 226 46% 15%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 226 46% 15%;
+  --primary: 225 58% 35%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 223 50% 95%;
+  --secondary-foreground: 226 46% 15%;
+  --muted: 223 50% 95%;
+  --muted-foreground: 226 21% 43%;
+  --accent: 223 79% 92%;
+  --accent-foreground: 225 60% 26%;
+  --border: 222 44% 89%;
+  --input: 222 44% 89%;
+  --ring: 225 58% 35%;
+}
+.dark[data-color-theme='ink'] {
+  --background: 226 49% 10%;
+  --foreground: 227 64% 95%;
+  --card: 224 43% 16%;
+  --card-foreground: 227 64% 95%;
+  --popover: 224 43% 16%;
+  --popover-foreground: 227 64% 95%;
+  --primary: 45 100% 65%;
+  --primary-foreground: 46 100% 8%;
+  --secondary: 225 39% 21%;
+  --secondary-foreground: 227 64% 95%;
+  --muted: 225 39% 21%;
+  --muted-foreground: 225 30% 69%;
+  --accent: 227 38% 28%;
+  --accent-foreground: 45 100% 80%;
+  --border: 225 36% 26%;
+  --input: 225 36% 26%;
+  --ring: 45 100% 65%;
+}
+.dark[data-color-theme='ink'] body::before {
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 0%, hsl(226 60% 34% / 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, hsl(46 60% 30% / 0.1), transparent 60%);
+}
+
 /* Ocean — calm blue for focused study & research */
-:root[data-color-theme="ocean"] {
+:root[data-color-theme='ocean'] {
   --background: 210 28% 99%;
   --primary: 213 68% 52%;
   --primary-foreground: 0 0% 100%;
@@ -440,7 +897,7 @@ kbd {
   --input: 210 16% 90%;
   --ring: 213 68% 52%;
 }
-.dark[data-color-theme="ocean"] {
+.dark[data-color-theme='ocean'] {
   --background: 222 22% 8%;
   --card: 220 18% 13%;
   --popover: 220 18% 13%;
@@ -455,14 +912,14 @@ kbd {
   --input: 218 12% 22%;
   --ring: 213 80% 68%;
 }
-.dark[data-color-theme="ocean"] body::before {
+.dark[data-color-theme='ocean'] body::before {
   background:
     radial-gradient(ellipse 80% 50% at 20% 0%, hsl(213 60% 30% / 0.18), transparent 60%),
     radial-gradient(ellipse 60% 50% at 100% 100%, hsl(200 60% 25% / 0.15), transparent 60%);
 }
 
 /* Forest — natural green for sustained focus */
-:root[data-color-theme="forest"] {
+:root[data-color-theme='forest'] {
   --background: 140 18% 98%;
   --primary: 142 56% 42%;
   --primary-foreground: 0 0% 100%;
@@ -475,7 +932,7 @@ kbd {
   --input: 140 12% 89%;
   --ring: 142 56% 42%;
 }
-.dark[data-color-theme="forest"] {
+.dark[data-color-theme='forest'] {
   --background: 150 18% 7%;
   --card: 150 16% 13%;
   --popover: 150 16% 13%;
@@ -490,14 +947,14 @@ kbd {
   --input: 148 12% 22%;
   --ring: 142 62% 58%;
 }
-.dark[data-color-theme="forest"] body::before {
+.dark[data-color-theme='forest'] body::before {
   background:
     radial-gradient(ellipse 80% 50% at 20% 0%, hsl(142 50% 20% / 0.18), transparent 60%),
     radial-gradient(ellipse 60% 50% at 100% 100%, hsl(160 50% 20% / 0.15), transparent 60%);
 }
 
 /* Sunset — warm amber for creative design work */
-:root[data-color-theme="sunset"] {
+:root[data-color-theme='sunset'] {
   --background: 36 28% 99%;
   --primary: 32 88% 50%;
   --primary-foreground: 0 0% 100%;
@@ -510,7 +967,7 @@ kbd {
   --input: 36 14% 89%;
   --ring: 32 88% 50%;
 }
-.dark[data-color-theme="sunset"] {
+.dark[data-color-theme='sunset'] {
   --background: 28 18% 8%;
   --card: 28 16% 13%;
   --popover: 28 16% 13%;
@@ -525,14 +982,14 @@ kbd {
   --input: 30 12% 22%;
   --ring: 35 82% 62%;
 }
-.dark[data-color-theme="sunset"] body::before {
+.dark[data-color-theme='sunset'] body::before {
   background:
     radial-gradient(ellipse 80% 50% at 20% 0%, hsl(32 60% 28% / 0.18), transparent 60%),
     radial-gradient(ellipse 60% 50% at 100% 100%, hsl(15 55% 25% / 0.15), transparent 60%);
 }
 
 /* Rose — soft pink for elegant creative work */
-:root[data-color-theme="rose"] {
+:root[data-color-theme='rose'] {
   --background: 340 20% 99%;
   --primary: 340 68% 54%;
   --primary-foreground: 0 0% 100%;
@@ -545,7 +1002,7 @@ kbd {
   --input: 340 12% 90%;
   --ring: 340 68% 54%;
 }
-.dark[data-color-theme="rose"] {
+.dark[data-color-theme='rose'] {
   --background: 330 16% 8%;
   --card: 330 14% 13%;
   --popover: 330 14% 13%;
@@ -560,7 +1017,7 @@ kbd {
   --input: 335 12% 22%;
   --ring: 340 72% 70%;
 }
-.dark[data-color-theme="rose"] body::before {
+.dark[data-color-theme='rose'] body::before {
   background:
     radial-gradient(ellipse 80% 50% at 20% 0%, hsl(340 55% 28% / 0.18), transparent 60%),
     radial-gradient(ellipse 60% 50% at 100% 100%, hsl(310 50% 25% / 0.15), transparent 60%);
@@ -571,14 +1028,14 @@ kbd {
 :root {
   --font-body: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
-[data-font-theme="serif"] {
+[data-font-theme='serif'] {
   --font-body: 'Lora', Georgia, ui-serif, serif;
   line-height: 1.6;
 }
-[data-font-theme="mono"] {
+[data-font-theme='mono'] {
   --font-body: 'JetBrains Mono', 'Courier New', ui-monospace, monospace;
 }
-[data-font-theme="rounded"] {
+[data-font-theme='rounded'] {
   --font-body: 'Nunito', 'Trebuchet MS', ui-rounded, sans-serif;
 }
 
@@ -616,10 +1073,14 @@ html.eink[data-color-theme] {
 }
 
 /* Strip remaining color (accent utility classes, images) and bump contrast. */
-html.eink { filter: grayscale(1) contrast(1.05); }
+html.eink {
+  filter: grayscale(1) contrast(1.05);
+}
 
 /* Kill the ambient gradient — pure white field reads best on e-paper. */
-html.eink body::before { display: none !important; }
+html.eink body::before {
+  display: none !important;
+}
 
 /* No motion, no soft shadows — both ghost/smear on slow-refresh panels. */
 html.eink *,
@@ -634,7 +1095,9 @@ html.eink *::after {
 }
 
 /* Note media: embedded videos and images */
-.note-media-block { margin: 0.6em 0; }
+.note-media-block {
+  margin: 0.6em 0;
+}
 .note-video {
   position: relative;
   display: block;
@@ -647,7 +1110,12 @@ html.eink *::after {
   border: 1px solid hsl(var(--border));
   margin: 0.5em 0;
 }
-.note-video iframe, .note-video video { display: block; border: 0; background: #000; }
+.note-video iframe,
+.note-video video {
+  display: block;
+  border: 0;
+  background: #000;
+}
 .note-video-facade {
   position: absolute;
   inset: 0;
@@ -677,7 +1145,9 @@ html.eink *::after {
   transition: transform 150ms ease;
 }
 .note-video-facade:hover .note-video-play,
-.note-video-facade:focus-visible .note-video-play { transform: scale(1.08); }
+.note-video-facade:focus-visible .note-video-play {
+  transform: scale(1.08);
+}
 .note-video-caption {
   display: flex;
   flex-direction: column;
@@ -702,9 +1172,15 @@ html.eink *::after {
   opacity: 0;
   transition: opacity 150ms ease;
 }
-.note-video:hover .note-video-open, .note-video-open:focus-visible { opacity: 1; }
-.markdown-body a.note-video-open { text-decoration: none; }
-.markdown-body img.note-image, img.note-image {
+.note-video:hover .note-video-open,
+.note-video-open:focus-visible {
+  opacity: 1;
+}
+.markdown-body a.note-video-open {
+  text-decoration: none;
+}
+.markdown-body img.note-image,
+img.note-image {
   display: block;
   max-width: 100%;
   max-height: 320px;
@@ -727,8 +1203,14 @@ html.eink *::after {
   background: hsl(var(--muted));
 }
 /* Images inside the note editor */
-.milkdown-note .ProseMirror img { max-width: 100%; max-height: 320px; border-radius: 8px; }
-.milkdown-note .ProseMirror img.ProseMirror-selectednode { outline: 2px solid hsl(var(--primary)); }
+.milkdown-note .ProseMirror img {
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 8px;
+}
+.milkdown-note .ProseMirror img.ProseMirror-selectednode {
+  outline: 2px solid hsl(var(--primary));
+}
 
 /* Cards Claude just added or changed */
 .claude-changed {
@@ -737,10 +1219,14 @@ html.eink *::after {
   animation: claude-glow 2.4s ease-in-out 3;
 }
 @keyframes claude-glow {
-  50% { box-shadow: 0 0 0 5px hsl(var(--primary) / 0.32); }
+  50% {
+    box-shadow: 0 0 0 5px hsl(var(--primary) / 0.32);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .claude-changed { animation: none; }
+  .claude-changed {
+    animation: none;
+  }
 }
 /* [[card links]] inside a card's plain-text preview */
 .card-link-inline {
@@ -748,4 +1234,6 @@ html.eink *::after {
   border-bottom: 1px dashed hsl(var(--primary) / 0.5);
   cursor: pointer;
 }
-.card-link-inline:hover { border-bottom-style: solid; }
+.card-link-inline:hover {
+  border-bottom-style: solid;
+}

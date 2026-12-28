@@ -224,7 +224,7 @@ export async function downloadPng(root: Node, options?: { dark?: boolean }): Pro
   h.each((d) => {
     const p = pos(d)
     const isRoot = d.depth === 0
-    ctx.fillStyle = isRoot ? (dark ? '#a78bfa' : '#7c3aed') : branchColor(branchOf(d))
+    ctx.fillStyle = isRoot ? (dark ? '#5cc9c6' : '#0f6b74') : branchColor(branchOf(d))
     ctx.beginPath()
     ctx.arc(p.x, p.y, isRoot ? DOT_R + 2 : DOT_R, 0, Math.PI * 2)
     ctx.fill()
@@ -279,7 +279,7 @@ function printHtml(root: Node): string {
   li { margin: 2pt 0; break-inside: avoid; }
   .title { font-weight: 600; }
   .note { margin: 1pt 0 4pt; white-space: pre-wrap; color: #444; }
-  .tags { color: #7c3aed; font-size: 9pt; font-weight: 400; }
+  .tags { color: #0f6b74; font-size: 9pt; font-weight: 400; }
 </style></head><body><h1>${title}${tags(root)}</h1>${note(root)}${root.children
     .map((c) => section(c, 2))
     .join('')}</body></html>`

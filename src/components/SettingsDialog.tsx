@@ -29,6 +29,34 @@ const COLOR_THEMES: {
   descKey: StringKey
 }[] = [
   {
+    key: 'lagoon',
+    label: 'Lagoon',
+    lightColor: '#0f6b74',
+    darkColor: '#5cc9c6',
+    descKey: 'themeLagoonDesc',
+  },
+  {
+    key: 'grove',
+    label: 'Grove',
+    lightColor: '#3a6b42',
+    darkColor: '#92cc8f',
+    descKey: 'themeGroveDesc',
+  },
+  {
+    key: 'plum',
+    label: 'Plum',
+    lightColor: '#8a2f5d',
+    darkColor: '#f09abf',
+    descKey: 'themePlumDesc',
+  },
+  {
+    key: 'ink',
+    label: 'Ink',
+    lightColor: '#26418f',
+    darkColor: '#ffd24a',
+    descKey: 'themeInkDesc',
+  },
+  {
     key: 'violet',
     label: 'Violet',
     lightColor: '#7c3aed',
@@ -152,7 +180,7 @@ export function SettingsDialog() {
               {/* Color theme */}
               <div className="flex flex-col gap-2">
                 <Label>{t.colorTheme}</Label>
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                   {COLOR_THEMES.map((theme) => {
                     const isActive = settings.colorTheme === theme.key
                     const swatch = settings.darkMode ? theme.darkColor : theme.lightColor

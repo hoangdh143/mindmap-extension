@@ -1,6 +1,7 @@
 import type { Lang } from '@/lib/i18n'
 
-export type ColorTheme = 'violet' | 'ocean' | 'forest' | 'sunset' | 'rose'
+export type ColorTheme =
+  'lagoon' | 'grove' | 'plum' | 'ink' | 'violet' | 'ocean' | 'forest' | 'sunset' | 'rose'
 export type FontTheme = 'inter' | 'serif' | 'mono' | 'rounded'
 
 /** App preferences. Stored in the browser (localStorage) for this address. */
@@ -13,7 +14,17 @@ export interface Settings {
   fontTheme: FontTheme
 }
 
-const COLOR_THEMES: readonly ColorTheme[] = ['violet', 'ocean', 'forest', 'sunset', 'rose']
+const COLOR_THEMES: readonly ColorTheme[] = [
+  'lagoon',
+  'grove',
+  'plum',
+  'ink',
+  'violet',
+  'ocean',
+  'forest',
+  'sunset',
+  'rose',
+]
 const FONT_THEMES: readonly FontTheme[] = ['inter', 'serif', 'mono', 'rounded']
 const LANGS: readonly Lang[] = ['en', 'vi']
 
@@ -50,7 +61,7 @@ export function defaultSettings(): Settings {
     darkMode: true,
     einkMode: false,
     language: 'en',
-    colorTheme: 'violet',
+    colorTheme: 'lagoon',
     fontTheme: 'inter',
   }
 }

@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState, useMemo } from 'react'
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
+import { AppLogo } from '@/components/AppLogo'
 import { useApp } from '@/state/useApp'
 import { useUiStore, type ViewMode } from '@/state/uiStore'
 import { useSyncStore } from '@/state/syncStore'
@@ -410,9 +411,7 @@ export function Toolbar({ onHelpClick, onCommandPalette }: ToolbarProps) {
           className="hidden shrink-0 items-center gap-2 rounded-lg md:flex"
           title={t.myMapsTooltip}
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-violet-500 text-primary-foreground shadow-sm">
-            <Network className="h-4 w-4" />
-          </span>
+          <AppLogo className="h-7 w-7" />
           <span className="text-sm font-semibold tracking-tight text-foreground">{t.appName}</span>
         </button>
 

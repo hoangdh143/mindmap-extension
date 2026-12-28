@@ -5,14 +5,14 @@
  * the root itself has no branch color.
  */
 const BRANCH_COLORS = [
-  '#8b5cf6', // violet
-  '#0ea5e9', // sky
-  '#10b981', // emerald
-  '#f59e0b', // amber
-  '#f43f5e', // rose
-  '#14b8a6', // teal
-  '#6366f1', // indigo
-  '#ec4899', // pink
+  '#16999b', // teal
+  '#e8694a', // coral
+  '#d19a1e', // gold
+  '#4a7fc1', // blue
+  '#b8588f', // plum
+  '#5b9a5b', // green
+  '#7c72c4', // periwinkle
+  '#c9576b', // brick
 ] as const
 
 /** The color of the top-level branch at `index` (cycles through the palette). */

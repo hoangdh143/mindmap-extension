@@ -17,7 +17,6 @@ import {
   FilePlus,
   GraduationCap,
   type LucideIcon,
-  Network,
   Pencil,
   Plus,
   Search,
@@ -27,6 +26,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { AppLogo } from '@/components/AppLogo'
 import { usePageT } from '@/lib/useTranslation'
 import { relativeTime } from '@/lib/relativeTime'
 import { idbRenameMindMap, deleteMindMap } from '@/lib/mindmapStore'
@@ -219,9 +219,7 @@ export function MapsPage() {
       {/* Header */}
       <div className="sticky top-0 z-10 border-b border-border/60 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-violet-500 text-primary-foreground shadow-sm">
-            <Network className="h-4 w-4" />
-          </div>
+          <AppLogo className="h-7 w-7" />
           <h1 className="text-sm font-semibold tracking-tight">{t.myMaps}</h1>
           <span className="flex-1" />
           {lastMap && (

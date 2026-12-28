@@ -77,10 +77,10 @@ export function OnboardingTour({ onClose }: Props) {
         aria-describedby={undefined}
       >
         {/* Hero */}
-        <div className="relative px-7 pt-7 pb-5 bg-gradient-to-br from-primary/10 via-violet-500/5 to-transparent">
-          <div className="absolute -top-6 -right-6 h-32 w-32 rounded-full bg-gradient-to-br from-primary/25 to-violet-500/15 blur-3xl pointer-events-none" />
+        <div className="relative px-7 pt-7 pb-5 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent">
+          <div className="absolute -top-6 -right-6 h-32 w-32 rounded-full bg-gradient-to-br from-primary/25 to-primary/10 blur-3xl pointer-events-none" />
           <div className="relative flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-primary to-violet-500 text-primary-foreground flex items-center justify-center shadow-md shadow-primary/30">
+            <div className="h-11 w-11 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-md shadow-primary/30">
               {current.icon}
             </div>
             <div className="min-w-0">

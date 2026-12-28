@@ -206,8 +206,9 @@ Install `mindmap.mcpb` as above, or add your own plugin build with
 
 ### Release a version
 
-1. Set the same new version in `package.json`, `extension/manifest.json` and
-   `plugin/.claude-plugin/plugin.json`, and commit it.
+1. Set the same new version in `package.json`, `extension/manifest.json`,
+   `plugin/.claude-plugin/plugin.json` and `server/src/index.ts` (`VERSION`), and
+   commit it.
 2. Tag that commit and push both: `git tag v1.2.3`, then
    `git push origin master v1.2.3`.
 

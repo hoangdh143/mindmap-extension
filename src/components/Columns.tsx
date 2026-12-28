@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback, memo, lazy, Suspense, useMemo
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { toast } from 'sonner'
+import { AppLogo } from '@/components/AppLogo'
 import type { Node } from '@/models/Node'
 import { type MindMap, getNodeAtPath, getPathTitles } from '@/models/MindMap'
 import { countDueForReview } from '@/models/Node'
@@ -2093,23 +2094,8 @@ export function Columns() {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-6 text-muted-foreground px-6">
         <div className="relative anim-pop" style={{ animationDelay: '0ms' }}>
-          <div className="absolute inset-0 blur-3xl bg-gradient-to-br from-primary/30 to-fuchsia-500/20 rounded-full" />
-          <div className="relative h-20 w-20 rounded-2xl bg-gradient-to-br from-primary to-violet-500 text-primary-foreground flex items-center justify-center shadow-lg shadow-primary/20">
-            <svg
-              className="h-10 w-10"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="5" r="2" />
-              <circle cx="5" cy="19" r="2" />
-              <circle cx="19" cy="19" r="2" />
-              <path d="M12 7v3M12 10l-5 7M12 10l5 7" />
-            </svg>
-          </div>
+          <div className="absolute inset-0 blur-3xl bg-gradient-to-br from-primary/30 to-primary/10 rounded-full" />
+          <AppLogo className="relative h-20 w-20" />
         </div>
         <div
           className="flex flex-col items-center gap-2 text-center max-w-md anim-pop"

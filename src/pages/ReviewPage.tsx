@@ -5,7 +5,8 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BookOpen, Check, Flame, Network } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, Flame } from 'lucide-react'
+import { AppLogo } from '@/components/AppLogo'
 import { usePageT } from '@/lib/useTranslation'
 import { listFolderMaps } from '@/lib/localFolder'
 import { loadSettings } from '@/models/Settings'
@@ -73,9 +74,7 @@ export function ReviewPage() {
     <div className="min-h-screen bg-background text-foreground">
       <div className="sticky top-0 z-10 border-b border-border/60 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-violet-500 text-primary-foreground shadow-sm">
-            <Network className="h-4 w-4" />
-          </div>
+          <AppLogo className="h-7 w-7" />
           <h1 className="text-sm font-semibold tracking-tight">{t.reviewPageTitle}</h1>
           <span className="flex-1" />
           <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-xs">

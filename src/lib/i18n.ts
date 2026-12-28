@@ -198,6 +198,10 @@ const en = {
   colorTheme: 'Color theme',
   fontLabel: 'Font',
   // Color theme descriptions
+  themeLagoonDesc: 'Fresh & clear',
+  themeGroveDesc: 'Soft & easy to read',
+  themePlumDesc: 'Warm & expressive',
+  themeInkDesc: 'Strong contrast',
   themeVioletDesc: 'Creative & modern',
   themeOceanDesc: 'Calm focus',
   themeForestDesc: 'Natural & restful',
@@ -666,6 +670,10 @@ const vi: T = {
   colorTheme: 'Giao diện màu sắc',
   fontLabel: 'Phông chữ',
   // Color theme descriptions
+  themeLagoonDesc: 'Tươi mát & trong trẻo',
+  themeGroveDesc: 'Dịu mắt & dễ đọc',
+  themePlumDesc: 'Ấm áp & biểu cảm',
+  themeInkDesc: 'Tương phản mạnh',
   themeVioletDesc: 'Sáng tạo & hiện đại',
   themeOceanDesc: 'Tập trung bình tĩnh',
   themeForestDesc: 'Tự nhiên & thư giãn',
