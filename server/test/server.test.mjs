@@ -89,6 +89,7 @@ before(async () => {
   await writeFile(path.join(dir, 'notes.json'), JSON.stringify({ unrelated: true }))
 
   // Stand-ins for the commands that open a browser, logging the URL instead.
+  // Windows can't use them, so there the server writes the log itself.
   binDir = await mkdtemp(path.join(tmpdir(), 'mindmap-bin-'))
   for (const name of ['open', 'xdg-open']) {
     const fake = path.join(binDir, name)
@@ -107,7 +108,9 @@ before(async () => {
         MINDMAP_PORT: String(PORT),
         // Keep the user's own MindMap settings out of the test.
         MINDMAP_SETTINGS: path.join(binDir, 'settings.json'),
-        PATH: `${binDir}:${process.env.PATH}`,
+        ...(process.platform === 'win32'
+          ? { MINDMAP_OPEN_LOG: path.join(binDir, 'opened.log') }
+          : { PATH: `${binDir}:${process.env.PATH}` }),
       },
       stderr: 'ignore',
     })

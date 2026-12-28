@@ -1,0 +1,30 @@
+name: macOS and Windows tests
+
+# The unit, bundle and browser tests on the systems ci.yml and release.yml don't
+# build on. Both call this workflow.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Builds the app and the server, then drives the built server.
+      - run: npm run test:bundle
+      - run: npx playwright install chromium
+      - run: npx playwright test

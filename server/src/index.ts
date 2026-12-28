@@ -16,7 +16,7 @@
  */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { appendFile, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
@@ -67,8 +67,13 @@ const settings = createSettingsControl({
   app,
 })
 
-/** Open a URL in the default browser. */
+/**
+ * Open a URL in the default browser. With MINDMAP_OPEN_LOG set, add it to that
+ * file instead: Windows has no opener command that a test can stand in for.
+ */
 function launch(url: string): Promise<void> {
+  const log = process.env['MINDMAP_OPEN_LOG']
+  if (log) return appendFile(log, `${url}\n`)
   const [cmd, args]: [string, string[]] =
     process.platform === 'darwin'
       ? ['open', [url]]

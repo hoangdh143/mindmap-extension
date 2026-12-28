@@ -14,8 +14,13 @@ permissions:
 concurrency: release
 
 jobs:
+  platforms:
+    name: Other systems
+    uses: ./.github/workflows/platforms.yml
+
   release:
     name: Build and publish
+    needs: platforms
     runs-on: ubuntu-24.04  # Playwright 1.60 has no browsers for 26.04
     steps:
       - uses: actions/checkout@v4

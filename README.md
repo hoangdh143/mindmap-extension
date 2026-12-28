@@ -12,18 +12,30 @@ is the AI, working on your maps through MindMap's tools.
 
 It works on Windows, macOS and Linux. Pick **one** of these, not both:
 
-| You use        | Install                                       | You need                                           |
-| -------------- | --------------------------------------------- | -------------------------------------------------- |
-| Claude Desktop | [The extension](#claude-desktop)              | Nothing else                                       |
-| Claude Code    | [The plugin](#claude-code), with `/` commands | [Node.js](https://nodejs.org) 18 or later, and Git |
+| You use                          | Install                                           | You need                                           |
+| -------------------------------- | ------------------------------------------------- | -------------------------------------------------- |
+| Claude Desktop, in regular chats | [The extension](#claude-desktop) (`mindmap.mcpb`) | Nothing else                                       |
+| Claude Code                      | [The plugin](#claude-code), with `/` commands     | [Node.js](https://nodejs.org) 18 or later, and Git |
+
+MindMap runs on your computer, so it doesn't work on claude.ai in a browser or in
+the mobile apps.
 
 ### Claude Desktop
 
 1. Download
    [**mindmap.mcpb**](https://github.com/hoangdh143/mindmap-extension/releases/latest/download/mindmap.mcpb).
-2. Double-click it, or drag it into Claude Desktop → **Settings** →
-   **Extensions**, and click **Install**.
-3. Choose your **Mind maps folder** (default `~/Documents/MindMaps`).
+2. In Claude Desktop, open **Settings** → **Extensions**, drag the file into that
+   window, and click **Install**. Double-clicking the file also works on Windows
+   and macOS. On Linux, use **Install Extension…** there and choose the file.
+3. Choose your **Mind maps folder** (default `~/Documents/MindMaps`), and make sure
+   MindMap is turned on.
+4. Start a new chat and ask Claude to "open my mind maps".
+
+Don't use `mindmap-plugin.zip` for this: Claude Desktop doesn't run its tools in
+regular chats.
+
+On Linux, Claude Desktop is in beta, for Ubuntu 22.04 or later and Debian 12 or
+later.
 
 To update, download the latest file and install it again.
 
@@ -64,7 +76,9 @@ The map opens in your browser. The plugin also adds commands:
 | `/mindmap:app-off`   | Turns the app off                                |
 | `/mindmap:settings`  | Shows or changes the settings                    |
 
-### Plugin settings
+### Settings
+
+In Claude Desktop, change them under **Settings** → **Extensions** → **MindMap**.
 
 The plugin starts with `~/Documents/MindMaps`, port 47123 and the app on. To
 change them, ask Claude ("use D:\Maps as my mind maps folder") or run
@@ -81,10 +95,10 @@ Ask Claude to "open my mind maps", or call **open_mindmap_app**. The app opens
 in your browser at `http://127.0.0.1:47123`. It lists every map in the folder,
 and **New map** creates a file there.
 
-The app is on whenever Claude runs the extension. Ask Claude to "turn the
+The app is on whenever Claude runs MindMap. Ask Claude to "turn the
 mindmap app off" (or "on") to stop or start it, or "is the mindmap app on?" to
 check. Opening the app turns it on if it is off. To keep it off until you ask
-for it, switch off **Start the app automatically** in the settings.
+for it, turn off **Start the app automatically** in the settings.
 
 - Edits in the app are saved to the folder within a second.
 - Claude's edits show up in an open map within a few seconds.
@@ -257,7 +271,8 @@ than the local server.
 - **On `npm run pack`:** the full check, the build and the browser tests.
 - **In CI** (`.github/workflows/ci.yml`): the full check with a coverage
   summary, the browser tests, then packaging; coverage and failure reports are
-  kept as build artifacts.
+  kept as build artifacts. The unit, bundle and browser tests also run on macOS
+  and Windows (`platforms.yml`), and a release is published only if they pass.
 
 **Coverage** is measured on the logic: `src/lib`, `src/models` and the server
 (`server/src`, except its process entry point). Screens are covered by the

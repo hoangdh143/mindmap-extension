@@ -51,9 +51,13 @@ jobs:
             playwright-report/
             test-results/
 
+  platforms:
+    name: Other systems
+    uses: ./.github/workflows/platforms.yml
+
   package:
     name: Package the extension
-    needs: [check, e2e]
+    needs: [check, e2e, platforms]
     runs-on: ubuntu-24.04  # Playwright 1.60 has no browsers for 26.04
     steps:
       - uses: actions/checkout@v4
