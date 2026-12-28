@@ -1,0 +1,13 @@
+{
+  "name": "mindmap",
+  "displayName": "MindMap",
+  "version": "0.6.0",
+  "description": "Mind maps you and Claude build together: a local MindMap app plus tools for Claude to read and edit your maps. Maps stay as .mindmap.zip files in a folder on your computer.",
+  "author": {
+    "name": "Hoang Dao"
+  },
+  "homepage": "https://github.com/hoangdh143/mindmap-extension",
+  "repository": "https://github.com/hoangdh143/mindmap-extension",
+  "license": "MIT",
+  "keywords": ["mindmap", "notes", "outline", "flashcards", "spaced repetition"]
+}
