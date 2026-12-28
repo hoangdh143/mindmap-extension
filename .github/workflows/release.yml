@@ -1,0 +1,58 @@
+name: Release
+
+# Pushing a version tag (v1.2.3) publishes what people install:
+#   - a GitHub release with mindmap.mcpb and mindmap-plugin.zip
+#   - the built plugin on the `plugin` branch, which
+#     .claude-plugin/marketplace.json points to
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-24.04  # Playwright 1.60 has no browsers for 26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check that the tag matches every version number
+        run: |
+          for f in package.json extension/manifest.json plugin/.claude-plugin/plugin.json; do
+            v=$(node -p "require('./$f').version")
+            if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::$f has version $v, but the tag is $GITHUB_REF_NAME"
+              exit 1
+            fi
+          done
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Every quality gate, the build and the browser tests, then mindmap.mcpb.
+      - run: npm run pack
+      - run: node scripts/build-plugin.mjs
+      # One commit without history, so installing the plugin stays a small download.
+      - name: Publish the built plugin to the plugin branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist/plugin/mindmap
+          git init -q -b plugin
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -f
+          git commit -q -m "MindMap plugin $GITHUB_REF_NAME"
+          gh auth setup-git
+          git push --force "https://github.com/$GITHUB_REPOSITORY.git" plugin
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" mindmap.mcpb dist/mindmap-plugin.zip
+          --title "MindMap $GITHUB_REF_NAME" --generate-notes --verify-tag

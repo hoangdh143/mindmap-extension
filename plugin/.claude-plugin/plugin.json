@@ -6,6 +6,8 @@
   "author": {
     "name": "Hoang Dao"
   },
+  "homepage": "https://github.com/hoangdh143/mindmap-extension",
+  "repository": "https://github.com/hoangdh143/mindmap-extension",
   "license": "UNLICENSED",
   "keywords": ["mindmap", "notes", "outline", "flashcards", "spaced repetition"]
 }

@@ -1,0 +1,19 @@
+{
+  "name": "mindmap",
+  "description": "MindMap: mind maps you and Claude build together, kept on your computer.",
+  "owner": {
+    "name": "Hoang Dao"
+  },
+  "plugins": [
+    {
+      "name": "mindmap",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/hoangdh143/mindmap-extension.git",
+        "ref": "plugin"
+      },
+      "description": "Mind maps you and Claude build together: a local MindMap app plus tools for Claude to read and edit your maps. Maps stay as .mindmap.zip files in a folder on your computer.",
+      "homepage": "https://github.com/hoangdh143/mindmap-extension"
+    }
+  ]
+}

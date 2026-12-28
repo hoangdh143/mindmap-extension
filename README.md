@@ -1,39 +1,70 @@
-# MindMap for Claude Desktop
+# MindMap for Claude
 
-A Claude Desktop extension (MCP Bundle, `.mcpb`) that runs the MindMap app on
-your computer and lets Claude work on the same maps.
+Mind maps you and Claude build together. MindMap runs a mind-map app on your
+computer and gives Claude tools to work on the same maps.
 
 Everything stays on your machine: maps are `.mindmap.zip` files in a folder you
 choose, the app is served from `127.0.0.1`, and it makes no requests to any
 other host. There is no account, cloud storage, or built-in AI provider. Claude
-is the AI, working on your maps through the extension's tools.
-
-Built from the app in `mindmap-web`, minus Supabase (auth, admin, cloud files),
-Vercel, and the in-app AI features (Explain, Expand, Chat, Feynman, Agent,
-WebLLM). Fonts are bundled instead of loaded from Google Fonts.
+is the AI, working on your maps through MindMap's tools.
 
 ## Install
 
+It works on Windows, macOS and Linux. Pick **one** of these, not both:
+
+| You use        | Install                                       | You need                                           |
+| -------------- | --------------------------------------------- | -------------------------------------------------- |
+| Claude Desktop | [The extension](#claude-desktop)              | Nothing else                                       |
+| Claude Code    | [The plugin](#claude-code), with `/` commands | [Node.js](https://nodejs.org) 18 or later, and Git |
+
+### Claude Desktop
+
+1. Download
+   [**mindmap.mcpb**](https://github.com/hoangdh143/mindmap-extension/releases/latest/download/mindmap.mcpb).
+2. Double-click it, or drag it into Claude Desktop → **Settings** →
+   **Extensions**, and click **Install**.
+3. Choose your **Mind maps folder** (default `~/Documents/MindMaps`).
+
+To update, download the latest file and install it again.
+
+### Claude Code
+
+Run these in a terminal, one at a time:
+
 ```bash
-npm install
-npm run pack        # builds the app and the server, writes mindmap.mcpb
+claude plugin marketplace add hoangdh143/mindmap-extension
 ```
 
-Double-click `mindmap.mcpb`, or drag it into Claude Desktop → Settings →
-Extensions. Choose the **Mind maps folder** (default `~/Documents/MindMaps`).
-
-### As a Claude plugin
-
 ```bash
-npm run pack:plugin # builds, then writes dist/plugin (a marketplace) and dist/mindmap-plugin.zip
+claude plugin install mindmap@mindmap
 ```
 
-Upload `dist/mindmap-plugin.zip`, or run
-`/plugin marketplace add ./dist/plugin` and `/plugin install mindmap@mindmap-local`.
-The plugin has the same tools, needs `node` on your PATH, and adds
-the commands `/mindmap:map-topic`, `/mindmap:quiz-me`, `/mindmap:open-app`,
-`/mindmap:export`, `/mindmap:app-on`, `/mindmap:app-off` and `/mindmap:settings`.
-Install either the extension or the plugin, not both.
+Then restart Claude Code. Inside Claude Code, the same commands start with
+`/plugin` instead of `claude plugin`.
+
+To update, run `claude plugin marketplace update mindmap`, then
+`claude plugin update mindmap@mindmap`. To remove it, run
+`claude plugin uninstall mindmap@mindmap`.
+
+### Try it
+
+Ask Claude:
+
+> Make a mind map about photosynthesis, then open it.
+
+The map opens in your browser. The plugin also adds commands:
+
+| Command              | What it does                                     |
+| -------------------- | ------------------------------------------------ |
+| `/mindmap:map-topic` | Builds a new map about a topic                   |
+| `/mindmap:quiz-me`   | Quizzes you on the cards due for review          |
+| `/mindmap:open-app`  | Opens the app, at the list of maps or at one map |
+| `/mindmap:export`    | Exports a map as an interactive web page         |
+| `/mindmap:app-on`    | Turns the app on                                 |
+| `/mindmap:app-off`   | Turns the app off                                |
+| `/mindmap:settings`  | Shows or changes the settings                    |
+
+### Plugin settings
 
 The plugin starts with `~/Documents/MindMaps`, port 47123 and the app on. To
 change them, ask Claude ("use D:\Maps as my mind maps folder") or run
@@ -154,6 +185,38 @@ Edits from Claude and from the app go through the same per-file lock, and each
 save goes through a temp file and a rename.
 
 ## Development
+
+Built from the app in `mindmap-web`, minus Supabase (auth, admin, cloud files),
+Vercel, and the in-app AI features (Explain, Expand, Chat, Feynman, Agent,
+WebLLM). Fonts are bundled instead of loaded from Google Fonts.
+
+### Build and install from source
+
+```bash
+git clone https://github.com/hoangdh143/mindmap-extension.git
+cd mindmap-extension
+npm install
+npx playwright install chromium   # once, for the browser tests in npm run pack
+npm run pack          # runs every check, then writes mindmap.mcpb
+npm run pack:plugin   # writes dist/plugin (a marketplace) and dist/mindmap-plugin.zip
+```
+
+Install `mindmap.mcpb` as above, or add your own plugin build with
+`/plugin marketplace add ./dist/plugin` and `/plugin install mindmap@mindmap-local`.
+
+### Release a version
+
+1. Set the same new version in `package.json`, `extension/manifest.json` and
+   `plugin/.claude-plugin/plugin.json`, and commit it.
+2. Tag that commit and push both: `git tag v1.2.3`, then
+   `git push origin master v1.2.3`.
+
+`.github/workflows/release.yml` then runs every check, puts the built plugin on
+the `plugin` branch, which `.claude-plugin/marketplace.json` points to, and
+creates the GitHub release with `mindmap.mcpb` and `mindmap-plugin.zip`. Don't
+edit that branch by hand: each release replaces it.
+
+### Scripts
 
 ```bash
 npm run dev         # Vite dev server; proxies /api/local to a running
